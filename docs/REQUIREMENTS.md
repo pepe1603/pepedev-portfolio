@@ -131,77 +131,16 @@ Prioridad MoSCoW: `M` = Must, `S` = Should, `C` = Could.
 
 ## 6. Modelo de datos
 
-Decisión de diseño: un solo dueño y volumen pequeño (≤15 proyectos, ≤10 certificados)
-→ **modelo mínimo de 3 tablas de contenido + usuarios de auth**. Regla de oro:
-
-> **Tabla** = entidad con página propia o filtro propio (slug/detalle/SEO, o consulta
-> por emisor/tipo). **JSONB embebido** = lista de presentación sin detalle ni filtro.
-
-No hay tablas puente, ni tabla de media, ni catálogo de tecnologías: skills, experiencia,
-stack y galerías viven embebidas en su entidad. Contenido siempre bilingüe ES/EN en columnas
-JSONB `{ "es": "...", "en": "..." }`; si falta un idioma, se sirve el disponible.
-
-### users — auth, no contenido (Spring Security)
-1 fila. Credenciales + rol admin. Sin relación con las tablas de contenido (un único dueño).
-Contiene `email, password_hash, role, created_at, last_login_at`.
-
-### profile — 1 fila (singleton: quién soy)
-| Grupo | Campos |
-|---|---|
-| Identidad | `full_name`, `headline`, `bio{es,en}`, `location` |
-| Social | `github_url`, `linkedin_url`, `email_public`, `website_url` |
-| CV | `cv_url_es`, `cv_url_en` (el "CV activo"; sin tabla `cvs`) |
-| Imagen | `avatar_url` |
-| Skills (JSONB) | `[{name, category, level}]` |
-| Experiencias (JSONB) | `[{title, company, period, type, description}]` |
-| Otros | `views_count`, `created_at`, `updated_at` |
-
-### projects — 1 fila por proyecto (única entidad con SEO propio)
-| Grupo | Campos |
-|---|---|
-| Identidad/SEO | `slug` (único), `title{es,en}`, `subtitle`, `summary{es,en}`, `description_md{es,en}` |
-| Visuales | `thumbnail_url`, `gallery[] (JSONB)` = `[{url, alt, caption}]` |
-| Enlaces | `repo_url`, `demo_url` |
-| Stack (JSONB) | `["Spring Boot", "Nuxt", …]` — el filtro público es un `contains` |
-| Periodo | `period_start`, `period_end` |
-| Presentación | `is_featured`, `sort_order` |
-| Ciclo | `status(draft/published)`, `published_at`, `created_at`, `updated_at` |
-
-### certificates — 1 fila por certificado/curso (filtro propio)
-| Grupo | Campos |
-|---|---|
-| Datos | `title{es,en}`, `issuer`, `kind(certificate\|course)`, `issue_date`, `expiry_date(null)` |
-| Credencial | `credential_url`, `image_url` |
-| Presentación | `is_featured`, `sort_order`, `status`, `created_at` |
-
-### messages — 1 fila por mensaje (inbox)
-`name, email, subject, body, ip, user_agent, status(new/read/archived), created_at`.
-
-### Relaciones
-**No hay claves foráneas entre tablas de contenido.** Cada página pública se resuelve con
-una sola lectura (sin joins, sin N+1); `users` solo autentica el CRM.
-
-### ¿Por qué este modelo y por qué es suficiente?
-- `technologies` + `project_technologies` (join) → **`stack[]`**: sin catálogo compartido
-  que evolucione solo; el filtro es un `contains` sobre un array.
-- `skills` tabla → **JSONB en `profile`**: presentación pura en la landing.
-- `experiences` tabla → **JSONB en `profile`**: timeline de presentación.
-- `media` tabla polimórfica → **URLs en columnas/arrays** de cada entidad; los archivos
-  viven en Storage/upload y la URL se guarda donde se usa.
-- `cvs` tabla → **dos URLs en `profile`**.
-
-Se normalizaría solo si el producto creciera a: multiusuario con autores, métricas por
-tecnología, catálogo de media con selector, o miles de proyectos. No es este producto.
-
-Redis (uso previsto): rate limiting (contacto/login), caché de respuestas públicas
-(invalidar en cada edición del CRM), lista de refresh tokens revocados, caché opcional
-de la GitHub API (RF-08).
+Modelo mínimo: 8 tablas (5 de dominio y 3 de soporte: `audit_log`, `auth_sessions`,
+`storage_files`); tablas de contenido solo para entidades con página o filtro propio, el resto
+en JSONB bilingüe ES/EN. Definición, columnas, índices y justificación en
+[MODELO-DATOS.md](MODELO-DATOS.md).
 
 ## 7. Definición de hecho (DoD)
 
 Una feature se considera terminada cuando:
 
-- Funciona en local (sin Docker) contra Postgres/Redis remotos en Terramount.
+- Funciona en local con `docker compose up` (ver README).
 - Pasa lint/typecheck (web) y compilación + tests (api).
 - Cubre versión ES y EN si aplica.
 - Cumple accesibilidad básica (teclado + labels) y responsive.

@@ -18,7 +18,7 @@ usuario espera.
 | Cierre de sesión | `POST /auth/logout` | El propio admin | `APP_MAIL_SECURITY_LOGOUT` (default `false`) |
 
 Todos salen por `APP_CONTACT_FROM_EMAIL`. Sin ese valor no sale nada y el arranque avisa.
-Detalle de cada variable en [API.md](API.md#variables) y en `.env.example`.
+Detalle de cada variable en `.env.example` (y el comportamiento en [API.md](API.md)).
 
 ## 2. La invariante: el correo nunca tumba la petición
 
