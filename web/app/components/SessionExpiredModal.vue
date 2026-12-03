@@ -26,12 +26,13 @@
 // el mismo botón escrito dos veces.
 // ======================================================================
 
-const DEFAULT_DETAIL = 'Por seguridad, cerramos la sesión tras un periodo de inactividad. Vuelve a entrar para continuar.'
+const { t } = useI18n()
+const localePath = useLocalePath()
 
 const { open, close, detail } = useSessionGuard()
 const route = useRoute()
 
-const message = computed(() => detail.value ?? DEFAULT_DETAIL)
+const message = computed(() => detail.value ?? t('session.defaultDetail'))
 
 // En una pantalla de acceso no tiene sentido mandarse al propio login con un
 // redirect al login: acabaría en /admin, que es exactamente donde no puede
@@ -47,7 +48,7 @@ async function backToLogin() {
 
 async function leavePanel() {
   close()
-  await navigateTo('/')
+  await navigateTo(localePath('/'))
 }
 </script>
 
@@ -55,7 +56,7 @@ async function leavePanel() {
   <UModal
     v-model:open="open"
     :close="false"
-    title="Tu sesión ha expirado"
+    :title="t('session.title')"
   >
     <template #body>
       <div class="flex flex-col items-center gap-3 text-center">
@@ -73,12 +74,12 @@ async function leavePanel() {
     <template #footer>
       <div class="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
         <UButton
-          label="Volver a entrar"
+          :label="t('session.login')"
           icon="i-lucide-log-in"
           @click="backToLogin"
         />
         <UButton
-          label="Cerrar sesión"
+          :label="t('common.logout')"
           icon="i-lucide-log-out"
           color="neutral"
           variant="subtle"

@@ -1,0 +1,202 @@
+{
+  "seo": {
+    "title": "pepedev — Portfolio",
+    "description": "Projects, certificates and contact."
+  },
+  "nav": {
+    "projects": "Projects",
+    "certificates": "Certificates",
+    "contact": "Contact",
+    "search": "Search",
+    "language": "Language: {current}. Switch to {next}"
+  },
+  "common": {
+    "all": "All",
+    "logout": "Log out",
+    "close": "Close",
+    "apiDown": "The API is not responding. Please try again in a few seconds."
+  },
+  "hero": {
+    "viewProjects": "View projects",
+    "badge": "Development portfolio",
+    "description": "Explore my projects and the technologies I use to build software solutions."
+  },
+  "skills": {
+    "headline": "TECHNOLOGIES AND TOOLS",
+    "title": "My skills",
+    "description": "The tools and technologies I use to build software solutions.",
+    "count": "technology | technologies"
+  },
+  "experience": {
+    "headline": "EXPERIENCE",
+    "title": "Experience",
+    "description": "Projects, experiences and lessons that shape my path as a developer.",
+    "types": {
+      "empleo": "Job",
+      "proyecto": "Project",
+      "academico": "Academic",
+      "formacion": "Training",
+      "internship": "Internship",
+      "freelance": "Freelance"
+    }
+  },
+  "profile": {
+    "headline": "GET TO KNOW ME",
+    "title": "About me",
+    "description": "A bit about who I am and how I work.",
+    "downloadCv": "Download CV",
+    "photoAlt": "Photo of {name}",
+    "loadError": "Could not load the profile"
+  },
+  "contact": {
+    "errors": {
+      "nameMin": "Name needs at least 2 characters.",
+      "nameMax": "Name cannot exceed 120 characters.",
+      "emailInvalid": "That doesn't look like an email address.",
+      "emailMax": "Email cannot exceed 320 characters.",
+      "subjectMin": "Enter a subject.",
+      "subjectMax": "Subject cannot exceed 160 characters.",
+      "bodyMin": "Message needs at least 10 characters.",
+      "bodyMax": "Message cannot exceed 5000 characters."
+    },
+    "toast": {
+      "sentTitle": "Message sent",
+      "sentDesc": "Thanks for writing; I'll reply as soon as possible.",
+      "reviewTitle": "Check the form",
+      "apiRejected": "The API rejected one or more fields.",
+      "tooManyTitle": "Too many messages",
+      "retryIn": "Try again in {n} seconds.",
+      "retrySoon": "Try again in a few seconds.",
+      "failTitle": "Could not send",
+      "failDesc": "Please try again in a few minutes.",
+      "fieldsNeedAttention": "{n} field needs attention. | {n} fields need attention."
+    },
+    "headline": "LET'S TALK",
+    "title": "Got a project in mind?",
+    "description": "Tell me your idea, a collaboration proposal or any question. I'm keeping an eye on messages and will reply as soon as I can.",
+    "cardTitle": "Let's talk about your idea",
+    "cardText": "If you want to build an application, need help with an API or want to collaborate on a project, you can write to me through this form.",
+    "findMe": "You can also find me on",
+    "formTitle": "Send me a message",
+    "required": "Marked fields are required.",
+    "name": "Name",
+    "namePh": "Your name",
+    "email": "Email",
+    "emailPh": "you@email.com",
+    "subject": "Subject",
+    "subjectPh": "What would you like to talk about?",
+    "message": "Message",
+    "messageHint": "Between 10 and 5000 characters.",
+    "messagePh": "Tell me the details of your proposal...",
+    "send": "Send message",
+    "privacy": "Your data will only be used to reply to your message.",
+    "website": "Website"
+  },
+  "projects": {
+    "seoTitle": "Projects — pepedev",
+    "seoDescription": "Explore published projects, technologies and developments.",
+    "title": "Projects",
+    "description": "A selection of projects, tools and experiments.",
+    "loadError": "Could not load the projects",
+    "filterLabel": "Filter projects by technology",
+    "technologies": "Technologies",
+    "count": "{n} project | {n} projects",
+    "withTech": "with {tech}",
+    "published": "published",
+    "emptyTech": "No projects with \"{tech}\"",
+    "empty": "No projects published yet",
+    "emptyTechHint": "Try another technology or show all projects.",
+    "emptyHint": "New projects will appear here once published.",
+    "showAll": "Show all",
+    "viewProject": "View project: {title}",
+    "featured": "Featured",
+    "techUsed": "Technologies used",
+    "explore": "Explore project"
+  },
+  "project": {
+    "notFound": "This project doesn't exist or isn't published.",
+    "present": "present",
+    "seoTitle": "Project — pepedev",
+    "seoDescription": "Project details.",
+    "fallbackTitle": "Project",
+    "loadError": "Could not load the project",
+    "infoLabel": "Project information",
+    "stack": "Tech stack",
+    "descLabel": "Project description",
+    "galleryLabel": "Project gallery",
+    "gallery": "Gallery",
+    "galleryDesc": "Additional project images.",
+    "linksLabel": "Project links",
+    "explore": "Explore the project",
+    "linksDesc": "Check the source code or visit the live version.",
+    "repo": "View repository",
+    "demo": "View demo",
+    "showQr": "Show QR",
+    "qrTitle": "Demo QR code",
+    "backAll": "Back to all projects"
+  },
+  "certificates": {
+    "seoTitle": "Certificates — pepedev",
+    "seoDescription": "Certificates and courses with issuer, date and credential.",
+    "title": "Certificates",
+    "description": "Certificates and courses, filterable by type and issuer.",
+    "loadError": "Could not load the certificates",
+    "type": "Type:",
+    "issuerLabel": "Issuer:",
+    "emptyTitle": "No certificates match those filters",
+    "emptyHint": "Try removing a filter.",
+    "viewDetailsOf": "View details of {title}",
+    "viewDetails": "View details",
+    "issuer": "Issuer",
+    "issueDate": "Issue date",
+    "notAvailable": "Not available",
+    "expiryDate": "Expiry date",
+    "noExpiry": "No expiry date",
+    "viewCredential": "View official credential",
+    "until": "until {date}",
+    "kinds": {
+      "certificate": "Certificate",
+      "course": "Course"
+    }
+  },
+  "gallery": {
+    "label": "Gallery of {n} image | Gallery of {n} images"
+  },
+  "error": {
+    "notFound": "Page not found",
+    "generic": "Something went wrong",
+    "backHome": "Back to home"
+  },
+  "forbidden": {
+    "seoTitle": "No access — pepedev",
+    "title": "Access denied",
+    "text": "Your account doesn't have admin permissions to view this section.",
+    "signedInAs": "You are signed in as",
+    "toPortfolio": "Go to portfolio"
+  },
+  "session": {
+    "title": "Your session has expired",
+    "defaultDetail": "For security, we sign you out after a period of inactivity. Sign in again to continue.",
+    "login": "Sign in again"
+  },
+  "palette": {
+    "placeholder": "Search pages, sections and actions…",
+    "move": "to navigate",
+    "select": "to select",
+    "close": "to close",
+    "urlCopied": "URL copied",
+    "urlCopiedDesc": "It's in the clipboard.",
+    "navigation": "Navigation",
+    "home": "Home",
+    "homeDesc": "Profile, skills and experience",
+    "projectsDesc": "List and detail by slug",
+    "certificatesDesc": "Certificates and courses",
+    "contactDesc": "Form on the landing page",
+    "actions": "Actions",
+    "theme": "Toggle theme",
+    "themeDesc": "Light or dark",
+    "copyUrl": "Copy URL",
+    "copyUrlDesc": "This page's address",
+    "results": "Results"
+  }
+}

@@ -17,23 +17,24 @@ const props = withDefaults(defineProps<Props>(), {
 
 const api = useApi()
 const toast = useToast()
+const { t } = useI18n()
 
-const schema = z.object({
+const schema = computed(() => z.object({
   name: z.string()
-    .min(2, { error: 'El nombre necesita al menos 2 caracteres.' })
-    .max(120, { error: 'El nombre no puede pasar de 120 caracteres.' }),
-  email: z.email({ error: 'Ese correo no tiene forma de correo.' })
-    .max(320, { error: 'El correo no puede pasar de 320 caracteres.' }),
+    .min(2, { error: t('contact.errors.nameMin') })
+    .max(120, { error: t('contact.errors.nameMax') }),
+  email: z.email({ error: t('contact.errors.emailInvalid') })
+    .max(320, { error: t('contact.errors.emailMax') }),
   subject: z.string()
-    .min(1, { error: 'Escribe un asunto.' })
-    .max(160, { error: 'El asunto no puede pasar de 160 caracteres.' }),
+    .min(1, { error: t('contact.errors.subjectMin') })
+    .max(160, { error: t('contact.errors.subjectMax') }),
   body: z.string()
-    .min(10, { error: 'El mensaje necesita al menos 10 caracteres.' })
-    .max(5000, { error: 'El mensaje no puede pasar de 5000 caracteres.' }),
+    .min(10, { error: t('contact.errors.bodyMin') })
+    .max(5000, { error: t('contact.errors.bodyMax') }),
   website: z.string().max(200).optional()
-})
+}))
 
-type State = z.infer<typeof schema>
+type State = z.infer<typeof schema.value>
 
 const state = reactive<State>({
   name: '',
@@ -53,8 +54,8 @@ async function onSubmit({ data }: { data: State }) {
     await api.post('/contact', data)
 
     toast.add({
-      title: 'Mensaje enviado',
-      description: 'Gracias por escribir; te contestaré lo antes posible.',
+      title: t('contact.toast.sentTitle'),
+      description: t('contact.toast.sentDesc'),
       icon: 'i-lucide-circle-check',
       color: 'success'
     })
@@ -82,24 +83,24 @@ async function onSubmit({ data }: { data: State }) {
       )
 
       toast.add({
-        title: 'Revisa el formulario',
-        description: 'La API ha rechazado algún campo.',
+        title: t('contact.toast.reviewTitle'),
+        description: t('contact.toast.apiRejected'),
         icon: 'i-lucide-triangle-alert',
         color: 'warning'
       })
     } else if (problem?.status === 429) {
       toast.add({
-        title: 'Demasiados mensajes',
+        title: t('contact.toast.tooManyTitle'),
         description: problem.retryAfter
-          ? `Vuelve a intentarlo en ${problem.retryAfter} segundos.`
-          : 'Vuelve a intentarlo en unos segundos.',
+          ? t('contact.toast.retryIn', { n: problem.retryAfter })
+          : t('contact.toast.retrySoon'),
         icon: 'i-lucide-clock',
         color: 'warning'
       })
     } else {
       toast.add({
-        title: 'No se pudo enviar',
-        description: problem?.detail ?? 'Inténtalo de nuevo en unos minutos.',
+        title: t('contact.toast.failTitle'),
+        description: problem?.detail ?? t('contact.toast.failDesc'),
         icon: 'i-lucide-circle-x',
         color: 'error'
       })
@@ -113,8 +114,8 @@ function onError({ errors }: {
   errors: { name?: string, message: string }[]
 }) {
   toast.add({
-    title: 'Revisa el formulario',
-    description: `${errors.length} ${errors.length === 1 ? 'campo necesita' : 'campos necesitan'} atención.`,
+    title: t('contact.toast.reviewTitle'),
+    description: t('contact.toast.fieldsNeedAttention', errors.length),
     icon: 'i-lucide-triangle-alert',
     color: 'warning'
   })
@@ -124,9 +125,9 @@ function onError({ errors }: {
 <template>
   <UPageSection
     id="contacto"
-    headline="HABLEMOS"
-    title="¿Tienes un proyecto en mente?"
-    description="Cuéntame tu idea, una propuesta de colaboración o cualquier duda. Estoy al tanto de los mensajes y te responderé lo antes posible."
+    :headline="t('contact.headline')"
+    :title="t('contact.title')"
+    :description="t('contact.description')"
     class="scroll-mt-24"
   >
     <div class="grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
@@ -146,13 +147,11 @@ function onError({ errors }: {
 
             <div class="space-y-2">
               <h3 class="font-semibold">
-                Hablemos de tu idea
+                {{ t('contact.cardTitle') }}
               </h3>
 
               <p class="text-sm leading-6 text-muted">
-                Si buscas desarrollar una aplicación, necesitas ayuda
-                con una API o quieres colaborar en un proyecto,
-                puedes escribirme mediante este formulario.
+                {{ t('contact.cardText') }}
               </p>
             </div>
           </div>
@@ -163,7 +162,7 @@ function onError({ errors }: {
           class="space-y-4"
         >
           <h3 class="text-sm font-semibold text-muted">
-            También puedes encontrarme en
+            {{ t('contact.findMe') }}
           </h3>
 
           <UButton
@@ -199,11 +198,11 @@ function onError({ errors }: {
 
             <div>
               <h3 class="font-semibold">
-                Envíame un mensaje
+                {{ t('contact.formTitle') }}
               </h3>
 
               <p class="text-sm text-muted">
-                Los campos marcados son obligatorios.
+                {{ t('contact.required') }}
               </p>
             </div>
           </div>
@@ -219,13 +218,13 @@ function onError({ errors }: {
         >
           <div class="grid gap-5 sm:grid-cols-2">
             <UFormField
-              label="Nombre"
+              :label="t('contact.name')"
               name="name"
               required
             >
               <UInput
                 v-model="state.name"
-                placeholder="Tu nombre"
+                :placeholder="t('contact.namePh')"
                 icon="i-lucide-user"
                 autocomplete="name"
                 class="w-full"
@@ -233,7 +232,7 @@ function onError({ errors }: {
             </UFormField>
 
             <UFormField
-              label="Correo electrónico"
+              :label="t('contact.email')"
               name="email"
               required
             >
@@ -241,7 +240,7 @@ function onError({ errors }: {
                 v-model="state.email"
                 type="email"
                 inputmode="email"
-                placeholder="tu@correo.com"
+                :placeholder="t('contact.emailPh')"
                 icon="i-lucide-mail"
                 autocomplete="email"
                 class="w-full"
@@ -250,28 +249,28 @@ function onError({ errors }: {
           </div>
 
           <UFormField
-            label="Asunto"
+            :label="t('contact.subject')"
             name="subject"
             required
           >
             <UInput
               v-model="state.subject"
-              placeholder="¿Sobre qué quieres hablar?"
+              :placeholder="t('contact.subjectPh')"
               icon="i-lucide-message-square"
               class="w-full"
             />
           </UFormField>
 
           <UFormField
-            label="Mensaje"
+            :label="t('contact.message')"
             name="body"
             required
-            description="Entre 10 y 5000 caracteres."
+            :description="t('contact.messageHint')"
           >
             <UTextarea
               v-model="state.body"
               :rows="6"
-              placeholder="Cuéntame los detalles de tu propuesta..."
+              :placeholder="t('contact.messagePh')"
               class="w-full"
             />
           </UFormField>
@@ -291,14 +290,14 @@ function onError({ errors }: {
           <div class="border-t border-default pt-5 flex flex-col justify-center items-center">
             <UButton
               type="submit"
-              label="Enviar mensaje"
+              :label="t('contact.send')"
               icon="i-lucide-send"
               :loading="isSending"
               size="lg"
             />
 
             <p class="mt-3 sm:mt-6 text-center text-xs text-muted">
-              Tus datos se utilizarán para responder a tu mensaje.
+              {{ t('contact.privacy') }}
             </p>
           </div>
         </UForm>

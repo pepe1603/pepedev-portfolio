@@ -6,6 +6,7 @@
 // ======================================================================
 
 const route = useRoute()
+const { t } = useI18n()
 const config = useRuntimeConfig()
 
 // Canonical y og:url globales por ruta. Sin query a propósito: los
@@ -14,8 +15,8 @@ const config = useRuntimeConfig()
 const pageUrl = computed(() => `${config.public.siteUrl.replace(/\/$/, '')}${route.path}`)
 
 useSeoMeta({
-  title: 'pepedev — Portfolio',
-  description: 'Proyectos, certificados y contacto.',
+  title: () => t('seo.title'),
+  description: () => t('seo.description'),
   ogSiteName: 'pepedev',
   ogType: 'website',
   ogUrl: () => pageUrl.value

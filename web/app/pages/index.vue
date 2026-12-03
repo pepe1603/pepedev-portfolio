@@ -18,6 +18,7 @@
 const api = useApi()
 const lang = useLang()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 
 const { data: profile, error } = await useAsyncData(
   'landing-profile',
@@ -28,8 +29,8 @@ const { data: profile, error } = await useAsyncData(
 useSeoMeta({
   title: () => profile.value
     ? `${profile.value.fullName} — ${profile.value.headline}`
-    : 'pepedev — Portfolio',
-  description: () => profile.value?.headline ?? 'Proyectos, certificados y contacto.',
+    : t('seo.title'),
+  description: () => profile.value?.headline ?? t('seo.description'),
   // El avatar real del perfil como imagen social; si no hay, la página
   // queda con el og:url global sin imagen, que es preferible a una
   // imagen inventada.
@@ -98,14 +99,14 @@ const contactLinks = computed(() => {
       : null,
     p.emailPublic
       ? {
-          label: 'Correo electrónico',
+          label: t('contact.email'),
           to: `mailto:${p.emailPublic}`,
           icon: 'i-lucide-mail'
         }
       : null,
     p.websiteUrl
       ? {
-          label: 'Sitio web',
+          label: t('contact.website'),
           to: p.websiteUrl,
           icon: 'i-lucide-globe'
         }
@@ -121,8 +122,8 @@ const contactLinks = computed(() => {
       color="error"
       variant="subtle"
       icon="i-lucide-cloud-off"
-      title="No se pudo cargar el perfil"
-      description="La API no está respondiendo. Inténtalo de nuevo en unos segundos."
+      :title="t('profile.loadError')"
+      :description="t('common.apiDown')"
       class="my-8"
     />
 

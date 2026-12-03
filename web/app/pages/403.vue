@@ -11,7 +11,9 @@
 // antigua (o entró con la cuenta equivocada) y cree que sí es administrador.
 // ======================================================================
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Sin permisos — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const localePath = useLocalePath()
+useSeoMeta({ title: () => t('forbidden.seoTitle'), robots: 'noindex' })
 
 const { user } = useUserSession()
 const { logout } = useLogout()
@@ -39,32 +41,32 @@ async function handleLogout() {
     />
 
     <h1 class="text-highlighted text-xl font-semibold">
-      Acceso denegado
+      {{ t('forbidden.title') }}
     </h1>
 
     <p class="text-muted text-sm">
-      Tu cuenta no tiene permisos de administración para ver esta sección.
+      {{ t('forbidden.text') }}
     </p>
 
     <p
       v-if="user?.email"
       class="text-muted text-xs"
     >
-      Has iniciado sesión como
+      {{ t('forbidden.signedInAs') }}
       <span class="text-default font-medium">{{ user.email }}</span>.
     </p>
 
     <template #footer>
       <div class="flex justify-center gap-2">
         <UButton
-          to="/"
-          label="Ir al portfolio"
+          :to="localePath('/')"
+          :label="t('forbidden.toPortfolio')"
           icon="i-lucide-house"
           color="neutral"
           variant="subtle"
         />
         <UButton
-          label="Cerrar sesión"
+          :label="t('common.logout')"
           icon="i-lucide-log-out"
           color="neutral"
           variant="ghost"

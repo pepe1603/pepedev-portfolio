@@ -88,6 +88,7 @@ type CarouselApi = {
   prev: () => void
 }
 
+const { t } = useI18n()
 const main = useTemplateRef<CarouselApi>('main')
 
 function goTo(index: number) {
@@ -185,7 +186,7 @@ onUnmounted(() => {
       :wrap-around="false"
       snap-align="center"
       :autoplay="0"
-      :aria-label="`Galeria de ${images.length} imagenes`"
+      :aria-label="t('gallery.label', images.length)"
     >
       <Slide
         v-for="(image, index) in images"

@@ -11,20 +11,22 @@
 // Estado compartido con AppCommandPalette y el atajo ⌘K / Ctrl+K.
 const isCommandPaletteOpen = useCommandPalette()
 const lang = useLang()
+const { t, setLocale } = useI18n()
+const localePath = useLocalePath()
 
 // Estado del menú móvil de UHeader, para cerrarlo al navegar a un hash.
 const isMenuOpen = ref(false)
 
-const navLinks = [
-  { label: 'Proyectos', to: '/proyectos' },
-  { label: 'Certificados', to: '/certificados' },
-  { label: 'Contacto', to: '/#contacto' }
-]
+const navLinks = computed(() => [
+  { label: t('nav.projects'), to: localePath('/proyectos') },
+  { label: t('nav.certificates'), to: localePath('/certificados') },
+  { label: t('nav.contact'), to: localePath('/#contacto') }
+])
 
 // Alterna entre ES y EN. El botón muestra el idioma activo.
 const nextLang = computed(() => (lang.value === 'es' ? 'en' : 'es'))
 function toggleLang() {
-  lang.value = nextLang.value
+  setLocale(nextLang.value)
 }
 
 // Atajo oculto al panel: Ctrl+Shift+U / ⌘+Shift+U. La web pública no tiene
@@ -42,7 +44,7 @@ useAdminShortcut()
       <template #left>
         <!-- Marca: visible siempre. -->
         <NuxtLink
-          to="/"
+          :to="localePath('/')"
           class="flex items-center gap-2 rounded-md p-1.5 -ms-1 hover:outline-1 outline-primary/25"
         >
           <UIcon
@@ -70,7 +72,7 @@ useAdminShortcut()
         <!-- Búsqueda: mismo estado que ⌘K / Ctrl+K. -->
         <UButton
           icon="i-lucide-search"
-          aria-label="Buscar"
+          :aria-label="t('nav.search')"
           color="neutral"
           variant="ghost"
           @click="isCommandPaletteOpen = true"
@@ -83,7 +85,7 @@ useAdminShortcut()
           size="xs"
           color="neutral"
           variant="soft"
-          :aria-label="`Idioma: ${lang.toUpperCase()}. Cambiar a ${nextLang.toUpperCase()}`"
+          :aria-label="t('nav.language', { current: lang.toUpperCase(), next: nextLang.toUpperCase() })"
           @click="toggleLang"
         />
 

@@ -12,8 +12,23 @@ export default defineNuxtConfig({
     '@vueuse/motion/nuxt',
     'vue3-carousel-nuxt',
     'nuxt-auth-utils',
-    'nuxt-qrcode'
+    'nuxt-qrcode',
+    '@nuxtjs/i18n'
   ],
+
+  // ES es el idioma por defecto y vive en `/`; EN cuelga de `/en/...`. Los JSON
+  // se cargan en diferido desde i18n/locales. useLang() es un alias de
+  // useI18n().locale, así que useApi sigue mandando 'es' | 'en' a la API.
+  i18n: {
+    locales: [
+      { code: 'es', language: 'es-ES', name: 'Español', file: 'es.json' },
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' }
+    ],
+    defaultLocale: 'es',
+    strategy: 'prefix_except_default',
+    baseUrl: process.env.NUXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'root' }
+  },
 
   // Sin pathPrefix, una seccion en components/sections/HeroSection.vue se
   // importa como <HeroSection /> y no como <SectionsHeroSection />.

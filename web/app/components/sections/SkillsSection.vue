@@ -5,6 +5,8 @@ const props = defineProps<{
   skills: Skill[]
 }>()
 
+const { t } = useI18n()
+
 const grouped = computed(() => {
   const map = new Map<string, Skill[]>()
 
@@ -24,9 +26,9 @@ const grouped = computed(() => {
   <UPageSection
     v-if="skills.length"
     id="habilidades"
-    headline="TECNOLOGÍAS Y HERRAMIENTAS"
-    title="Mis habilidades"
-    description="Las herramientas y tecnologías que utilizo para construir soluciones de software."
+    :headline="t('skills.headline')"
+    :title="t('skills.title')"
+    :description="t('skills.description')"
     class="scroll-mt-24"
   >
     <div class="grid gap-4 sm:grid-cols-2">
@@ -53,7 +55,7 @@ const grouped = computed(() => {
               </h3>
               <p class="text-xs text-muted">
                 {{ items.length }}
-                {{ items.length === 1 ? 'tecnología' : 'tecnologías' }}
+                {{ t('skills.count', items.length) }}
               </p>
             </div>
           </div>

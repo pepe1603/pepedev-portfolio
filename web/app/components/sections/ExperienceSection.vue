@@ -5,17 +5,11 @@ defineProps<{
   experiences: Experience[]
 }>()
 
-function typeLabel(type: string): string {
-  const labels: Record<string, string> = {
-    empleo: 'Empleo',
-    proyecto: 'Proyecto',
-    academico: 'Académico',
-    formacion: 'Formación',
-    internship: 'Prácticas',
-    freelance: 'Freelance'
-  }
+const { t, te } = useI18n()
 
-  return labels[type.toLowerCase()] ?? type
+function typeLabel(type: string): string {
+  const key = `experience.types.${type.toLowerCase()}`
+  return te(key) ? t(key) : type
 }
 
 function typeIcon(type: string): string {
@@ -36,9 +30,9 @@ function typeIcon(type: string): string {
   <UPageSection
     v-if="experiences.length"
     id="experiencia"
-    headline="TRAYECTORIA"
-    title="Experiencia"
-    description="Proyectos, experiencias y aprendizajes que forman mi recorrido como desarrollador."
+    :headline="t('experience.headline')"
+    :title="t('experience.title')"
+    :description="t('experience.description')"
     class="scroll-mt-24"
   >
     <ol class="relative flex flex-col gap-6">

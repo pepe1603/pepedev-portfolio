@@ -24,6 +24,7 @@ const props = defineProps<{
 }>()
 
 const lang = useLang()
+const { t } = useI18n()
 
 // El CV sigue el idioma activo de la cabecera. Es privado: el PDF vive en un
 // bucket sin acceso web, así que el boton va a GET /public/cv/{lang}, que
@@ -76,9 +77,9 @@ const socialLinks = computed<SocialLink[]>(() => {
 <template>
   <UPageSection
     id="perfil"
-    headline="CONÓCEME"
-    title="Sobre mí"
-    description="Un poco sobre quién soy y cómo trabajo."
+    :headline="t('profile.headline')"
+    :title="t('profile.title')"
+    :description="t('profile.description')"
     class="scroll-mt-24"
   >
     <div
@@ -94,7 +95,7 @@ const socialLinks = computed<SocialLink[]>(() => {
           <NuxtImg
             v-if="profile.avatarUrl && avatarInterno"
             :src="profile.avatarUrl"
-            :alt="`Foto de ${profile.fullName}`"
+            :alt="t('profile.photoAlt', { name: profile.fullName })"
             width="224"
             height="224"
             sizes="192px md:224px"
@@ -105,7 +106,7 @@ const socialLinks = computed<SocialLink[]>(() => {
           <img
             v-else-if="profile.avatarUrl"
             :src="profile.avatarUrl"
-            :alt="`Foto de ${profile.fullName}`"
+            :alt="t('profile.photoAlt', { name: profile.fullName })"
             class="size-full object-cover"
           >
 
@@ -169,7 +170,7 @@ const socialLinks = computed<SocialLink[]>(() => {
             :href="cvUrl"
             target="_blank"
             rel="noopener noreferrer"
-            label="Descargar CV"
+            :label="t('profile.downloadCv')"
             icon="i-lucide-file-down"
             trailing-icon="i-lucide-arrow-up-right"
             size="lg"

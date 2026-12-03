@@ -4,6 +4,8 @@ import { CARD_FOCO, CARD_INTERACTIVA } from '~/utils/cardStyles'
 
 const api = useApi()
 const lang = useLang()
+const { t } = useI18n()
+const localePath = useLocalePath()
 const { getTechIcon } = useTechIcons()
 
 const { data: projects, error } = await useAsyncData(
@@ -39,16 +41,16 @@ function toggleStack(tech: string) {
 }
 
 useSeoMeta({
-  title: 'Proyectos — pepedev',
-  description: 'Explora proyectos, tecnologías y desarrollos publicados.'
+  title: () => t('projects.seoTitle'),
+  description: () => t('projects.seoDescription')
 })
 </script>
 
 <template>
   <UPage>
     <UPageHeader
-      title="Proyectos"
-      description="Una selección de proyectos, herramientas y experimentos."
+      :title="t('projects.title')"
+      :description="t('projects.description')"
     />
 
     <UPageBody>
@@ -57,8 +59,8 @@ useSeoMeta({
         color="error"
         variant="subtle"
         icon="i-lucide-cloud-off"
-        title="No se pudieron cargar los proyectos"
-        description="La API no está respondiendo. Inténtalo de nuevo en unos segundos."
+        :title="t('projects.loadError')"
+        :description="t('common.apiDown')"
         class="my-8"
       />
 
@@ -66,16 +68,16 @@ useSeoMeta({
         <!-- Filtros -->
         <section
           v-if="stackOptions.length"
-          aria-label="Filtrar proyectos por tecnología"
+          :aria-label="t('projects.filterLabel')"
           class="mb-2 flex flex-col gap-3"
         >
           <div class="flex flex-wrap items-center gap-2">
             <span class="mr-1 text-sm text-muted">
-              Tecnologías
+              {{ t('projects.technologies') }}
             </span>
 
             <UButton
-              label="Todos"
+              :label="t('common.all')"
               size="sm"
               :color="selectedStack === null ? 'primary' : 'neutral'"
               :variant="selectedStack === null ? 'soft' : 'ghost'"
@@ -94,9 +96,8 @@ useSeoMeta({
           </div>
 
           <p class="text-xs text-muted">
-            {{ filteredProjects.length }}
-            {{ filteredProjects.length === 1 ? 'proyecto' : 'proyectos' }}
-            {{ selectedStack ? `con ${selectedStack}` : 'publicados' }}
+            {{ t('projects.count', { n: filteredProjects.length }, filteredProjects.length) }}
+            {{ selectedStack ? t('projects.withTech', { tech: selectedStack }) : t('projects.published') }}
           </p>
         </section>
 
@@ -108,13 +109,13 @@ useSeoMeta({
           :icon="selectedStack ? 'i-lucide-search-x' : 'i-lucide-folder-open'"
           :title="
             selectedStack
-              ? `No hay proyectos con «${selectedStack}»`
-              : 'Todavía no hay proyectos publicados'
+              ? t('projects.emptyTech', { tech: selectedStack })
+              : t('projects.empty')
           "
           :description="
             selectedStack
-              ? 'Prueba otra tecnología o muestra todos los proyectos.'
-              : 'Los nuevos proyectos aparecerán aquí cuando se publiquen.'
+              ? t('projects.emptyTechHint')
+              : t('projects.emptyHint')
           "
           class="my-8"
         >
@@ -123,7 +124,7 @@ useSeoMeta({
             #actions
           >
             <UButton
-              label="Ver todos"
+              :label="t('projects.showAll')"
               color="neutral"
               variant="outline"
               size="sm"
@@ -140,10 +141,10 @@ useSeoMeta({
           <NuxtLink
             v-for="project in filteredProjects"
             :key="project.slug"
-            :to="`/proyectos/${project.slug}`"
+            :to="localePath(`/proyectos/${project.slug}`)"
             class="block min-w-0"
             :class="CARD_FOCO"
-            :aria-label="`Ver proyecto: ${project.title}`"
+            :aria-label="t('projects.viewProject', { title: project.title })"
           >
             <UCard
               :ui="{
@@ -187,7 +188,7 @@ useSeoMeta({
                       name="i-lucide-star"
                       class="mr-1 size-3 sm:size-4"
                     />
-                    Destacado
+                    {{ t('projects.featured') }}
                   </UBadge>
                 </div>
               </div>
@@ -223,7 +224,7 @@ useSeoMeta({
                 <div
                   v-if="project.stack.length"
                   class="mt-auto flex flex-wrap items-center gap-2 pt-3"
-                  aria-label="Tecnologías utilizadas"
+                  :aria-label="t('projects.techUsed')"
                 >
                   <div
                     v-for="tech in project.stack.slice(0, 3)"
@@ -244,7 +245,7 @@ useSeoMeta({
                 <div
                   class="flex items-center gap-2 border-t border-default pt-3 text-sm font-medium text-primary"
                 >
-                  <span>Explorar proyecto</span>
+                  <span>{{ t('projects.explore') }}</span>
                   <UIcon
                     name="i-lucide-arrow-right"
                     class="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"

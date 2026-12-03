@@ -1,0 +1,202 @@
+{
+  "seo": {
+    "title": "pepedev — Portfolio",
+    "description": "Proyectos, certificados y contacto."
+  },
+  "nav": {
+    "projects": "Proyectos",
+    "certificates": "Certificados",
+    "contact": "Contacto",
+    "search": "Buscar",
+    "language": "Idioma: {current}. Cambiar a {next}"
+  },
+  "common": {
+    "all": "Todos",
+    "logout": "Cerrar sesión",
+    "close": "Cerrar",
+    "apiDown": "La API no está respondiendo. Inténtalo de nuevo en unos segundos."
+  },
+  "hero": {
+    "viewProjects": "Ver proyectos",
+    "badge": "Portfolio de desarrollo",
+    "description": "Explora mis proyectos y las tecnologías que utilizo para construir soluciones de software."
+  },
+  "skills": {
+    "headline": "TECNOLOGÍAS Y HERRAMIENTAS",
+    "title": "Mis habilidades",
+    "description": "Las herramientas y tecnologías que utilizo para construir soluciones de software.",
+    "count": "tecnología | tecnologías"
+  },
+  "experience": {
+    "headline": "TRAYECTORIA",
+    "title": "Experiencia",
+    "description": "Proyectos, experiencias y aprendizajes que forman mi recorrido como desarrollador.",
+    "types": {
+      "empleo": "Empleo",
+      "proyecto": "Proyecto",
+      "academico": "Académico",
+      "formacion": "Formación",
+      "internship": "Prácticas",
+      "freelance": "Freelance"
+    }
+  },
+  "profile": {
+    "headline": "CONÓCEME",
+    "title": "Sobre mí",
+    "description": "Un poco sobre quién soy y cómo trabajo.",
+    "downloadCv": "Descargar CV",
+    "photoAlt": "Foto de {name}",
+    "loadError": "No se pudo cargar el perfil"
+  },
+  "contact": {
+    "errors": {
+      "nameMin": "El nombre necesita al menos 2 caracteres.",
+      "nameMax": "El nombre no puede pasar de 120 caracteres.",
+      "emailInvalid": "Ese correo no tiene forma de correo.",
+      "emailMax": "El correo no puede pasar de 320 caracteres.",
+      "subjectMin": "Escribe un asunto.",
+      "subjectMax": "El asunto no puede pasar de 160 caracteres.",
+      "bodyMin": "El mensaje necesita al menos 10 caracteres.",
+      "bodyMax": "El mensaje no puede pasar de 5000 caracteres."
+    },
+    "toast": {
+      "sentTitle": "Mensaje enviado",
+      "sentDesc": "Gracias por escribir; te contestaré lo antes posible.",
+      "reviewTitle": "Revisa el formulario",
+      "apiRejected": "La API ha rechazado algún campo.",
+      "tooManyTitle": "Demasiados mensajes",
+      "retryIn": "Vuelve a intentarlo en {n} segundos.",
+      "retrySoon": "Vuelve a intentarlo en unos segundos.",
+      "failTitle": "No se pudo enviar",
+      "failDesc": "Inténtalo de nuevo en unos minutos.",
+      "fieldsNeedAttention": "{n} campo necesita atención. | {n} campos necesitan atención."
+    },
+    "headline": "HABLEMOS",
+    "title": "¿Tienes un proyecto en mente?",
+    "description": "Cuéntame tu idea, una propuesta de colaboración o cualquier duda. Estoy al tanto de los mensajes y te responderé lo antes posible.",
+    "cardTitle": "Hablemos de tu idea",
+    "cardText": "Si buscas desarrollar una aplicación, necesitas ayuda con una API o quieres colaborar en un proyecto, puedes escribirme mediante este formulario.",
+    "findMe": "También puedes encontrarme en",
+    "formTitle": "Envíame un mensaje",
+    "required": "Los campos marcados son obligatorios.",
+    "name": "Nombre",
+    "namePh": "Tu nombre",
+    "email": "Correo electrónico",
+    "emailPh": "tu@correo.com",
+    "subject": "Asunto",
+    "subjectPh": "¿Sobre qué quieres hablar?",
+    "message": "Mensaje",
+    "messageHint": "Entre 10 y 5000 caracteres.",
+    "messagePh": "Cuéntame los detalles de tu propuesta...",
+    "send": "Enviar mensaje",
+    "privacy": "Tus datos se utilizarán para responder a tu mensaje.",
+    "website": "Sitio web"
+  },
+  "projects": {
+    "seoTitle": "Proyectos — pepedev",
+    "seoDescription": "Explora proyectos, tecnologías y desarrollos publicados.",
+    "title": "Proyectos",
+    "description": "Una selección de proyectos, herramientas y experimentos.",
+    "loadError": "No se pudieron cargar los proyectos",
+    "filterLabel": "Filtrar proyectos por tecnología",
+    "technologies": "Tecnologías",
+    "count": "{n} proyecto | {n} proyectos",
+    "withTech": "con {tech}",
+    "published": "publicados",
+    "emptyTech": "No hay proyectos con «{tech}»",
+    "empty": "Todavía no hay proyectos publicados",
+    "emptyTechHint": "Prueba otra tecnología o muestra todos los proyectos.",
+    "emptyHint": "Los nuevos proyectos aparecerán aquí cuando se publiquen.",
+    "showAll": "Ver todos",
+    "viewProject": "Ver proyecto: {title}",
+    "featured": "Destacado",
+    "techUsed": "Tecnologías utilizadas",
+    "explore": "Explorar proyecto"
+  },
+  "project": {
+    "notFound": "Este proyecto no existe o no está publicado.",
+    "present": "actualidad",
+    "seoTitle": "Proyecto — pepedev",
+    "seoDescription": "Detalle del proyecto.",
+    "fallbackTitle": "Proyecto",
+    "loadError": "No se pudo cargar el proyecto",
+    "infoLabel": "Información del proyecto",
+    "stack": "Stack tecnológico",
+    "descLabel": "Descripción del proyecto",
+    "galleryLabel": "Galería del proyecto",
+    "gallery": "Galería",
+    "galleryDesc": "Imágenes adicionales del proyecto.",
+    "linksLabel": "Enlaces del proyecto",
+    "explore": "Explora el proyecto",
+    "linksDesc": "Consulta el código fuente o visita la versión disponible.",
+    "repo": "Ver repositorio",
+    "demo": "Ver demo",
+    "showQr": "Mostrar QR",
+    "qrTitle": "Código QR del demo",
+    "backAll": "Volver a todos los proyectos"
+  },
+  "certificates": {
+    "seoTitle": "Certificados — pepedev",
+    "seoDescription": "Certificados y cursos con su emisor, fecha y credencial.",
+    "title": "Certificados",
+    "description": "Certificados y cursos, filtrables por tipo y emisor.",
+    "loadError": "No se pudieron cargar los certificados",
+    "type": "Tipo:",
+    "issuerLabel": "Emisor:",
+    "emptyTitle": "No hay certificados con esos filtros",
+    "emptyHint": "Prueba a quitar algún filtro.",
+    "viewDetailsOf": "Ver detalles de {title}",
+    "viewDetails": "Ver detalles",
+    "issuer": "Emisor",
+    "issueDate": "Fecha de emisión",
+    "notAvailable": "No disponible",
+    "expiryDate": "Fecha de expiración",
+    "noExpiry": "Sin fecha de expiración",
+    "viewCredential": "Ver credencial oficial",
+    "until": "hasta {date}",
+    "kinds": {
+      "certificate": "Certificado",
+      "course": "Curso"
+    }
+  },
+  "gallery": {
+    "label": "Galería de {n} imagen | Galería de {n} imágenes"
+  },
+  "error": {
+    "notFound": "Página no encontrada",
+    "generic": "Algo ha fallado",
+    "backHome": "Volver al inicio"
+  },
+  "forbidden": {
+    "seoTitle": "Sin permisos — pepedev",
+    "title": "Acceso denegado",
+    "text": "Tu cuenta no tiene permisos de administración para ver esta sección.",
+    "signedInAs": "Has iniciado sesión como",
+    "toPortfolio": "Ir al portfolio"
+  },
+  "session": {
+    "title": "Tu sesión ha expirado",
+    "defaultDetail": "Por seguridad, cerramos la sesión tras un periodo de inactividad. Vuelve a entrar para continuar.",
+    "login": "Volver a entrar"
+  },
+  "palette": {
+    "placeholder": "Buscar páginas, secciones y acciones…",
+    "move": "para moverse",
+    "select": "para elegir",
+    "close": "para cerrar",
+    "urlCopied": "URL copiada",
+    "urlCopiedDesc": "Ya está en el portapapeles.",
+    "navigation": "Navegación",
+    "home": "Inicio",
+    "homeDesc": "Perfil, skills y experiencia",
+    "projectsDesc": "Listado y detalle por slug",
+    "certificatesDesc": "Certificados y cursos",
+    "contactDesc": "Formulario en la landing",
+    "actions": "Acciones",
+    "theme": "Cambiar tema",
+    "themeDesc": "Claro u oscuro",
+    "copyUrl": "Copiar la URL",
+    "copyUrlDesc": "La dirección de esta página",
+    "results": "Resultados"
+  }
+}

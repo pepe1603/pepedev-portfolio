@@ -14,9 +14,11 @@
 import type { NuxtError } from '#app'
 
 const props = defineProps<{ error: NuxtError }>()
+const { t } = useI18n()
+const localePath = useLocalePath()
 
 // 404 = recurso o ruta inexistente; el resto se trata como fallo general.
-const title = computed(() => (props.error.statusCode === 404 ? 'Página no encontrada' : 'Algo ha fallado'))
+const title = computed(() => (props.error.statusCode === 404 ? t('error.notFound') : t('error.generic')))
 
 // import.meta.dev no puede ir en el template (expresión de Vue, no JS
 // puro): se resuelve aquí una vez.
@@ -25,10 +27,12 @@ const isDev = import.meta.dev
 // error.vue sustituye a app.vue entero, así que sin esto la pestaña se
 // quedaría sin título; se repite la marca aquí a mano porque en este
 // momento no hay layout ni head global que lo aporte.
-useHead({ title: () => `${title.value} — pepedev` })
+// htmlAttrs.lang se repite aquí: el que pone app.vue no existe mientras se pinta el error.
+const lang = useLang()
+useHead({ title: () => `${title.value} — pepedev`, htmlAttrs: { lang } })
 
 function backHome() {
-  clearError({ redirect: '/' })
+  clearError({ redirect: localePath('/') })
 }
 </script>
 
@@ -51,7 +55,7 @@ function backHome() {
       </p>
 
       <UButton
-        label="Volver al inicio"
+        :label="t('error.backHome')"
         icon="i-lucide-house"
         @click="backHome"
       />
