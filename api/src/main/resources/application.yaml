@@ -43,7 +43,9 @@ spring:
 
 server:
   port: 8080
-  forward-headers-strategy: framework
+  # native (RemoteIpValve de Tomcat): con `framework` getRemoteAddr() seguiría siendo la IP de Caddy
+  # y el rate limit de login/contacto sería global. Por defecto solo confía en proxies de red privada.
+  forward-headers-strategy: native
   error:
     include-message: never   # /error propio (JsonErrorController): nunca filtrar mensajes internos
 
