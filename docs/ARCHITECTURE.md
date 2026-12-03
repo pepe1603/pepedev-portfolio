@@ -1,64 +1,53 @@
 # Arquitectura e infraestructura — pepedev-portfolio
 
-> Estado: borrador v2 · Última actualización: 2026-08-24
+> Última actualización: 2026-12-02 · Describe el estado vigente: todo corre en Docker
+> (`docker-compose.yml` + `docker-compose.prod.yml`).
 
 ## 1. Visión general
 
-**Hoy (desarrollo)** — apps en la laptop, datos en Terramount:
+**Producción (VPS)** — todo-en-uno con Docker Compose detrás de Caddy (TLS automático):
 
 ```
-┌─────────────────────────────┐        URL / credenciales
-│  Laptop (sin Docker)        │   ┌───────────────────────────┐
-│  ├─ web :3000 (Nuxt dev)    │──▶│ VPS Terramount · miniOS   │
-│  └─ api :8080 (Spring Boot) │   │ ├─ PostgreSQL :5432       │
-└─────────────┬───────────────┘   │ └─ Redis      :6379       │
-              │ release tarball   └───────────────────────────┘
-              ▼  (rsync a ambos VPS)
-     [ miniOS: artefactos ]  +  [ Hostinger: copia de releases ]
+                  Internet · HTTPS (dominio)
+                            │
+          ┌─────────────────▼──────────────────┐
+          │  Caddy :80/:443 (únicos puertos)   │
+          │   ├─ <dominio>        → web    :3000│
+          │   ├─ api.<dominio>    → api    :8080│
+          │   ├─ files.<dominio>  → garage :3902│  (lectura anónima, bucket público)
+          │   └─ s3.<dominio>     → garage :3900│  (solo GET/HEAD firmados: CV)
+          │                                    │
+          │  api ──▶ PostgreSQL · Redis · Garage│  (red interna, sin puertos públicos)
+          └────────────────────────────────────┘
 ```
 
-**Fase final (producción)** — todo-en-uno en Hostinger:
-
-```
-                Internet · HTTPS (dominio)
-                          │
-        ┌─────────────────▼──────────────────┐
-        │      VPS Hostinger (producción)    │
-        │  Reverse proxy (Caddy/Nginx, TLS)  │
-        │   ├── web : Nuxt SSR       :3000   │
-        │   ├── api : Spring Boot    :8080   │
-        │   ├── PostgreSQL (solo local)      │
-        │   └─ Redis      (solo local)       │
-        └───────────┬────────────────────────┘
-                    │ backups programados
-        ┌───────────▼─────────────┐
-        │ VPS Terramount (miniOS) │
-        │ artefactos + backups    │
-        └─────────────────────────┘
-```
+**Desarrollo**: `docker compose up -d --build` levanta todo en local (Postgres :5432,
+Redis :6379, Garage :3900, API :8080, web :3000). También se puede ejecutar `api` y `web`
+en el host (`./mvnw spring-boot:run`, `pnpm dev`) apuntando a esos servicios del compose.
 
 Principios:
 
-- **Desarrollo local sin Docker**: `mvnw spring-boot:run` y `pnpm dev`; Postgres y Redis
-  se consumen remotos (Terramount) para no saturar la laptop.
-- **Docker solo al final**: empaquetado y migración a Hostinger cuando todo funcione local.
-- **Configuración por entorno**: URLs, API keys y secretos solo por variables de entorno.
+- **Configuración por entorno**: URLs, API keys y secretos solo por variables de entorno
+  (plantilla en `.env.example`).
+- **Misma imagen en dev y prod**: la producción solo añade Caddy y cierra los puertos
+  internos (`docker-compose.prod.yml`). Detalle operativo en [PRODUCCION.md](PRODUCCION.md).
+
 
 ## 2. Decisiones tecnológicas
 
 | Decisión | Elección | Justificación |
 |---|---|---|
-| Backend | **Spring Boot 4.1 · Java 21 · Maven** | Ya domino Spring (JWT, Hibernate): entrega rápida y el portafolio demuestra mi skill más fuerte ante reclutadores. *NestJS descartado*: curva de aprendizaje innecesaria retrasaría la entrega. *Express descartado*: sin estructura suficiente para un CRM. *Ver SESION2: 4.1.1 es la estable que ofrece Initializr (la serie 3.x ya no aparece)* |
+| Backend | **Spring Boot 4.1 · Java 21 · Maven** | Ya domino Spring (JWT, Hibernate): entrega rápida y el portafolio demuestra mi skill más fuerte ante reclutadores. *NestJS descartado*: curva de aprendizaje innecesaria retrasaría la entrega. *Express descartado*: sin estructura suficiente para un CRM. |
 | ORM | JPA / Hibernate | Conocimiento previo directo; equivalente natural en Java |
 | Migraciones | Flyway | Versionado de schema reproducible en dev y prod |
 | Seguridad | Spring Security + jjwt + BCrypt | Patrón que ya manejo; filtros por endpoint |
 | Docs API | springdoc-openapi (Swagger UI) | El contrato OpenAPI es la fuente para consumir desde Nuxt |
-| Frontend | Nuxt 3 + TailwindCSS | SSR/SSG → SEO obligatorio para portafolio; i18n integrado |
+| Frontend | Nuxt 4 + Nuxt UI + Tailwind CSS v4 | SSR/SSG → SEO obligatorio para portafolio; i18n integrado |
 | DB | PostgreSQL | Relacional, encaja con el modelo |
 | Caché | Redis | Rate limiting, caché de listados, refresh tokens revocados |
-| Almacenamiento | **Bucket S3 (Garage) servido por proxy en la API** | El bucket es privado y `GET /files/**` hace de proxy: la URL pública no cambia de forma y no hay que migrar las URLs ya guardadas en la BD. Sin lectura anónima, sin URLs presignadas (caducan). Detalle y alternativas descartadas en [STORAGE.md](STORAGE.md) |
+| Almacenamiento | **Garage (S3) con dos buckets** | Público (imágenes): en dev lo sirve la API como proxy en `/files/**`; en prod se lee anónimo por `files.<dominio>`. Privado (CV): solo URLs firmadas de 5 min. La URL pública guardada en la BD es contrato: cambiarla obliga a migrar. Detalle y alternativas descartadas en [STORAGE.md](STORAGE.md) |
 | Correo | **JavaMailSender + `ThreadPoolExecutor` propio, sin broker** | Best-effort: un SMTP caído nunca tumba una petición, así que el envío sale de la petición a un hilo dedicado con cola acotada. Sin RabbitMQ, reintentos ni outbox: a esta escala el correo perdido se recupera con un reenvío. Detalle y alternativas descartadas en [CORREO.md](CORREO.md) |
-| Modelo de datos | **Mínimo: 4 tablas + JSONB** | Un solo dueño y volumen pequeño; lista de presentación embebida, tabla solo si hay página/filtro propio. Detalle en [REQUIREMENTS §6](REQUIREMENTS.md#6-modelo-de-datos) |
+| Modelo de datos | **Mínimo: 8 tablas + JSONB** (5 de dominio y 3 de soporte) | Un solo dueño y volumen pequeño; lista de presentación embebida, tabla solo si hay página/filtro propio. Detalle en [MODELO-DATOS.md](MODELO-DATOS.md) |
 
 Nota: al ser Java ↔ TypeScript no se comparten tipos; el contrato único es el OpenAPI
 que genera Spring (`/v3/api-docs`). Si se desea, se generará un cliente TS para el front.
@@ -68,67 +57,58 @@ que genera Spring (`/v3/api-docs`). Si se desea, se generará un cliente TS para
 ```
 pepedev-portfolio/
 ├── api/                          # Spring Boot (Maven) · generado en start.spring.io
-│   └── src/main/java/.../
-│       ├── config/           # SecurityConfig, RedisConfig, CORS, OpenAPI
-│       ├── module/
-│       │   ├── auth/         # login, JWT filter, refresh, user admin
-│       │   ├── project/
-│       │   ├── certificate/
-│       │   ├── message/      # contacto
-│       │   ├── storage/      # service/StorageService + controller/FileServingController (bucket S3)
-│       │   └── health/
-│       ├── common/           # excepciones globales, mappers, utilidades
-│       └── PortfolioApplication.java
+│   └── src/main/java/dev/pepe1603/api/
+│       ├── config/           # SecurityConfig, RedisConfig, OpenAPIConfig, S3/Storage/PublicCache props, AdminBootstrap
+│       ├── controller/       # Auth, Public, Cv, Contact, FileServing y Admin* (proyectos, certificados, mensajes, perfil, storage, otp)
+│       ├── dto/              # admin, auth, common, contact, publicapi
+│       ├── entity/           # User, Profile, Project, Certificate, Message, AuditEntry, AuthSession, StorageFile (+ Skill, Experience, GalleryImage: JSONB)
+│       ├── enums/
+│       ├── exception/        # ApiExceptionHandler y *RateLimitedException
+│       ├── repository/
+│       ├── security/         # JWT (filtro, servicio, blacklist), rate limiters, OTP y reset de contraseña en Redis
+│       ├── service/          # negocio, StorageService, correo (MailService + plantillas), auditoría, caché pública
+│       ├── util/ · validation/ · web/   # LocalizedText, validadores, JsonErrorController
+│       └── PortfolioApiApplication.java
 │   └── src/main/resources/
-│       ├── application.yml   # solo defaults neutros; secrets por env
-│       └── db/migration/     # Flyway V1__*.sql
-├── web/                       # Nuxt 3 (a crear con nuxi)
+│       ├── application.yaml  # solo defaults neutros; secrets por env
+│       ├── templates/mail/   # plantillas Thymeleaf del correo
+│       └── db/migration/     # Flyway V1..V7
+├── web/                       # Nuxt
 │   ├── app/                  # pages, components, composables, layouts
-│   │   └── pages/
-│   │       ├── index.vue         # landing
-│   │       ├── proyectos/[slug].vue
-│   │       ├── certificados.vue
-│   │       └── contacto.vue
-│   ├── i18n/                 # locales es/en
+│   │   └── pages/            # index, proyectos/, certificados, login, verificar, recuperar, restablecer, 403, admin/
+│   ├── server/               # BFF de Nuxt
 │   └── nuxt.config.ts
 ├── docs/
-├── docker/                       # Dockerfile.api, Dockerfile.web, compose.yml (fase final)
-├── scripts/                      # release.sh, backup.sh
+├── docker/                       # Dockerfile.api, Dockerfile.web, Caddyfile, garage.toml, entrypoint
+├── docker-compose.yml            # stack completo (dev)
+├── docker-compose.prod.yml       # override de producción: Caddy + puertos cerrados
+├── scripts/                      # backup.sh, garage-init.sh
 └── .env.example
 ```
 
 ## 4. Infraestructura
 
-### 4.1 VPS Terramount — entorno de desarrollo (miniOS)
+Un único VPS (Hostinger) ejecuta el compose de producción:
 
-- Aloja **PostgreSQL y Redis de desarrollo**, consumidos por la laptop vía URL.
-- Firewall: 5432/6379 abiertos SOLO a la IP de mi conexión (o túnel SSH, preferido).
-- Almacén de artefactos: cada release (tarball del build) se archiva aquí vía rsync.
-- Destino también de los backups de producción cuando exista (dump PG + copia del bucket).
-- Sin dominio necesario; puede vincularse uno si algún día se quiere staging público.
-
-### 4.2 VPS Hostinger — producción oficial
-
-- Se migra SOLO cuando todo funcione correctamente en local (regla del proyecto).
-- Todo-en-uno detrás de reverse proxy con TLS automático:
-  `/` → web (:3000), `/api` → api (:8080), que además sirve `/files/**` desde el bucket.
-- PostgreSQL y Redis corriendo en el mismo VPS, escuchando solo en localhost/red interna
-  (nunca expuestos a Internet).
+- Caddy es el único servicio con puertos públicos (80/443) y obtiene TLS solo.
+  Rutas y subdominios en [PRODUCCION.md §7](PRODUCCION.md).
+- PostgreSQL, Redis y Garage no se exponen a Internet; la API los alcanza por la red del compose.
 - Firewall: solo 80/443 públicos; SSH por clave.
-- Directorio `/srv/portfolio/releases/` para builds históricos (permite rollback).
+- Backups con `scripts/backup.sh` (pg_dump + snapshot de Garage); se recomienda copiarlos
+  fuera del VPS.
 
 ## 5. Entornos
 
-| Entorno | Apps | DB / Cache | Docker | Notas |
-|---|---|---|---|---|
-| dev | Laptop (Nuxt dev :3000, mvnw :8080) | Terramount remoto | No | Datos de desarrollo |
-| prod | Hostinger (builds SSR/JAR tras proxy) | Hostinger local | Sí | Solo tras validar en dev |
+| Entorno | Cómo se ejecuta | DB / Cache / S3 | Notas |
+|---|---|---|---|
+| dev | `docker compose up -d --build` (o api/web en el host) | Postgres, Redis y Garage del compose | Puertos publicados en localhost |
+| prod | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` | Los mismos, en red interna | Caddy con TLS |
 
 Variables de entorno principales (plantilla completa en `.env.example`, nunca versionada):
 
 ```bash
 # api (Spring Boot)
-SPRING_DATASOURCE_URL=jdbc:postgresql://<terramount-o-hostinger>:5432/portfolio
+SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/portfolio
 SPRING_DATASOURCE_USERNAME=***
 SPRING_DATASOURCE_PASSWORD=***
 SPRING_DATA_REDIS_HOST=***
@@ -139,42 +119,38 @@ APP_JWT_REFRESH_SECRET=***
 APP_CORS_ALLOWED_ORIGINS=http://localhost:3000,https://dominio.com
 SPRING_MAIL_HOST=***  SPRING_MAIL_PORT=***  SPRING_MAIL_USERNAME=***  SPRING_MAIL_PASSWORD=***
 APP_CONTACT_DEST_EMAIL=***
-APP_S3_ENDPOINT=http://localhost:9000   # Docker: http://garage:3900
+APP_S3_ENDPOINT=http://localhost:3900   # Docker: http://garage:3900
 APP_S3_ACCESS_KEY=***  APP_S3_SECRET_KEY=***  APP_S3_BUCKET=portfolio  APP_S3_REGION=us-east-1
 APP_STORAGE_PUBLIC_URL=https://dominio.com/files   # base de las URLs guardadas en la BD
 JAVA_OPTS=-Xms128m -Xmx512m
 
 # web (Nuxt)
-NUXT_PUBLIC_API_BASE_URL=http://localhost:8080   # prod: https://dominio.com/api
+NUXT_PUBLIC_API_BASE=http://localhost:8080       # prod: https://api.dominio.com
 NUXT_PUBLIC_SITE_URL=http://localhost:3000       # prod: https://dominio.com
 ```
 
 ## 6. Despliegue
 
-**Dev (actual)**: sin Docker. `./mvnw spring-boot:run` + `pnpm --filter web dev`,
-migraciones aplicadas por Flyway al arrancar la API contra Terramount.
+Dockerfiles multi-stage (`docker/Dockerfile.api` y `docker/Dockerfile.web`), `docker-compose.yml`
+con health checks y `restart: unless-stopped`, y `docker-compose.prod.yml` como override.
 
-**Migración a Hostinger (fase final)**:
+1. Copiar `.env.example` a `.env` en el servidor (permisos 600) y rellenar secretos.
+2. `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
+3. Solo la primera vez: `./scripts/garage-init.sh` (bucket privado, cuotas, web pública).
+4. Backups programados con `scripts/backup.sh` (cron).
 
-1. Dockerfiles multi-stage: API sobre `eclipse-temurin:21-jre-alpine`;
-   web con build Node y salida standalone.
-2. `docker/compose.yml` con perfiles web/api/db/redis/proxy y `.env` del servidor.
-3. `scripts/release.sh`: build → tarball versionado → `rsync` a **Hostinger** (desplegar)
-   y a **Terramount** (archivar).
-4. Health checks (`/actuator/health`) y restart policy `unless-stopped`.
-5. Backups programados: `pg_dump` + copia del bucket → Terramount con retención
-   7 diarios / 4 semanales / 3 mensuales.
-
-Rollback: conservar penúltimo tarball/imagen etiquetada; re-desplegar en un comando.
+Actualizar = `git pull` + repetir el paso 2 (Flyway migra al arrancar la API). Rollback:
+volver al commit anterior y reconstruir. Runbook completo en [PRODUCCION.md](PRODUCCION.md).
 
 ## 7. Seguridad
 
 - Login CRM: BCrypt, JWT access corto (~15 min) + refresh rotativo httpOnly;
-  denylist de refresh revocados en Redis; rate limit en `/api/auth/**`.
+  denylist de refresh revocados en Redis; rate limit por Redis (ventana fija) en login (por IP y por email), reset de contraseña (por IP),
+  contacto (por IP) y enfriamiento del reenvío de OTP; devuelven `429` + `Retry-After`.
+  Las rutas son `/auth/**`, sin prefijo `/api`.
 - Acceso por teclas combinadas = discreción de UI únicamente; la seguridad real es backend.
-- Rate limiting global del contacto con Redis (p. ej. Bucket4j).
 - CORS whitelist por variable de entorno; headers de seguridad en proxy y API.
-- Uploads: validación por magic bytes y tamaño, nombres UUID, bucket **privado** (sin lectura anónima) y `GET /files/**` como proxy, de forma que el S3 nunca se expone y toda lectura pasa por la API.
+- Uploads: validación por magic bytes y tamaño, nombres UUID, bucket público solo con lectura de imágenes y bucket **privado** para el CV (URL firmada de corta duración); el panel de Garage (3903) nunca se publica.
 - Secrets nunca en git; `.env` con permisos 600 en servidores; rotación documentada.
 - Auditoría de dependencias periódica (`./mvnw versions:display-dependency-updates`, Dependabot).
 

@@ -1,7 +1,9 @@
 # Modelo de datos mínimo — pepedev-portfolio (fuente de verdad)
 
-> Estado: propuesto (Bloque 1.1) · Aprobaciones pendientes marcadas con ✅ · Este documento
-> manda sobre el esquema aplicado: `V1__init.sql`, clases JPA y DTOs se derivan de aquí.
+
+> Estado: vigente. La fuente de verdad del esquema son las migraciones Flyway
+> (`api/src/main/resources/db/migration/`, base en `V1__init.sql`); este documento explica
+> las decisiones de diseño. Las columnas posteriores (V2–V7) están en sus migraciones.
 
 ## Reglas que aplican a todo el modelo
 
@@ -112,6 +114,16 @@ el CHECK se adaptaría en una V2 (advertir en la migración).
 
 El rate-limit vive en Redis (no aquí). Consentimiento de privacidad en `body`/front (RNF-06) — no requiere columna propia.
 
+### Tablas de soporte (V3, V5, V7)
+
+No son contenido; definición exacta en sus migraciones.
+
+- `audit_log` (V3): auditoría de escrituras de admin (actor, `action`, `resource_type`, `resource_id`, `detail`).
+- `auth_sessions` (V5): sesiones activas (`session_id`, FK a `users`, `refresh_jti`, caducidad, revocación, IP y User-Agent).
+- `storage_files` (V7): uso declarado de cada fichero del bucket (`file_name` PK, `use`).
+
+El modelo son por tanto **8 tablas**: 5 de dominio (`users`, `profile`, `projects`, `certificates`, `messages`) y las 3 de soporte. V4 y V6 añaden columnas a `users`; V2 un índice.
+
 ## Índices
 
 | Índice | Tipo | Motivo |
@@ -126,11 +138,11 @@ El rate-limit vive en Redis (no aquí). Consentimiento de privacidad en `body`/f
 ## Seed (en V1__init)
 
 - `profile`: insertar la fila `id = 1` con valores mínimos/placeholder (skills `[]`,
-  experiences `[]`) — el contenido real entra vía CRM (Bloque 6.3).
-- `users`: **sin seed**. El admin se crea en el bootstrap (Bloque 3) desde
+  experiences `[]`) — el contenido real entra vía CRM.
+- `users`: **sin seed**. El admin se crea en el bootstrap desde
   `APP_ADMIN_EMAIL`/`APP_ADMIN_SECRET` (`.env`).
 
-## Mapeo de decisiones abiertas (Bloque 1.1)
+## Decisiones de diseño
 
 | # | Tema | Decisión adoptada en este doc | Observación |
 |---|---|---|---|
@@ -141,13 +153,13 @@ El rate-limit vive en Redis (no aquí). Consentimiento de privacidad en `body`/f
 | 5 | Periodo | DATE nullable; `period_end` NULL = en curso | ✅ |
 | 6 | `published_at` en certificates | Sí (consistencia con projects) | ✅ propuesto |
 | 7 | Índices | los de la tabla anterior, incluido parcial en projects | ✅ |
-| 8 | `messages.ip` | columna normal, enmascarar `/24` en el service (Bloque 5.3) | cerrado con aclaración |
-| 9 | Seed | solo profile placeholder; sin users | cerrado en PLAN |
-| 10 | Timestamps | TIMESTAMPTZ + now(); updated_at vía JPA; messages/certificates solo created_at | cerrado en PLAN |
+| 8 | `messages.ip` | columna normal, enmascarar `/24` en el service | cerrado con aclaración |
+| 9 | Seed | solo profile placeholder; sin users | cerrado |
+| 10 | Timestamps | TIMESTAMPTZ + now(); updated_at vía JPA; messages/certificates solo created_at | cerrado |
 
 ## Paquetes/dependencias afectadas por la aprobación (recordatorio 0.5)
 
-- Paquete Java: **`dev.pepe1603.api`** (el que generó Initializr; SESION2 y SETUP-FASE0 corregidos).
+- Paquete Java: **`dev.pepe1603.api`** (el que generó Initializr).
 - springdoc-openapi **3.1.0** (serie 3.x, la que soporta Spring Boot 4) y jjwt **0.12.7** añadidos a mano al pom.
 
 ## Por qué es suficiente (recordatorio)

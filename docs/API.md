@@ -1,6 +1,6 @@
 # Contrato de API — pepedev-portfolio
 
-> Fuente de verdad del Bloque 7 (verificado contra el código y la app en ejecución).
+> Contrato de la API (verificado contra el código y la app en ejecución).
 > Stack: Spring Boot 4.1.1 · Spring Framework 7.0.9 · Java 21 · PostgreSQL+JSONB · Redis · springdoc.
 > Base URL en dev: `http://localhost:8080`. Contrato vivo en `/v3/api-docs` (OpenAPI 3.1.0).
 > Swagger UI en `/swagger-ui.html`. Schemas documentados: `ApiProblemDetail` (envelope de
@@ -47,7 +47,7 @@ Todos los errores del contrato usan el mismo envelope JSON (UTF-8):
 | `detail` | mensaje en español, específico del caso |
 | `instance` | ruta del request que produjo el error |
 
-Nota: `type` (RFC 9455) equivale a `about:blank` en todos los casos y **no se serializa** por el
+Nota: `type` (RFC 9457) equivale a `about:blank` en todos los casos y **no se serializa** por el
 serializador de Spring (solo aparecería si fuera distinto del default).
 
 Reglas y extensiones:
@@ -78,7 +78,7 @@ Códigos de error más comunes por familia:
 | `409` | conflicto (slug de project ya existe) |
 | `413` | fichero mayor que el límite (5/10 MB negocio, 15/20 MB contenedor) — título RFC 9110 `Content Too Large` |
 | `415` | tipo de fichero no permitido |
-| `429` | rate limit de login o contacto (con `Retry-After`) |
+| `429` | rate limit de login, reset, contacto o reenvío de OTP (con `Retry-After`) |
 
 ## Rate limiting
 
@@ -88,6 +88,7 @@ Todo con `INCR`+`EXPIRE` en Redis (ventana fija, `Retry-After` en segundos resta
 |---|---|---|
 | Login | `rl:login:ip:{ip}` | 5 fallos / 15 min (`APP_LOGIN_RATE_MAX_IP`, ventana `APP_LOGIN_RATE_WINDOW`) |
 | Login | `rl:login:email:{email}` | 10 fallos / 15 min (`APP_LOGIN_RATE_MAX_EMAIL`) |
+| Reset de contraseña | por IP (`/auth/reset/request`) | 5 solicitudes / 15 min (`APP_RESET_RATE_MAX_IP`, `APP_RESET_RATE_WINDOW`) |
 | Contacto | `rl:contact:ip:{ip}` | 5 envíos / 15 min (`APP_CONTACT_RATE_MAX_IP`, `APP_CONTACT_RATE_WINDOW`) |
 
 Notas: el login se **resetea al autenticar OK** (borra claves IP+email). El de contacto **no** se
@@ -235,7 +236,7 @@ Salvo `POST /admin/storage`, las respuestas devuelven la **entidad** (sin DTO ad
 `404` con `ResponseStatusException`. Escrituras con evict de caché pública solo si tocan algo
 **publicado** (listado + detalle, con slug viejo y nuevo si se renombra).
 
-**Auditoría (Sesión 2 develop)**: toda escritura de admin (proyectos, certificados, perfil,
+**Auditoría**: toda escritura de admin (proyectos, certificados, perfil,
 mensajes, subidas de storage) queda registrada en la tabla `audit_log`
 (actor `id`/`email` desde el JWT, `action` `CREATE|UPDATE|DELETE|READ|ARCHIVE|UPLOAD`,
 `resource_type`, `resource_id`, `detail`, `created_at`). Sin actor autenticado ⇒
@@ -273,13 +274,13 @@ La auditoría es write-only (sin endpoint de lectura) de momento.
   elimina **si y solo si** ningún otro registro lo referencia (limpieza de orfanatos).
 
 ### Messages
-- `GET /admin/messages?status=NEW|READ|ARCHIVED&page=0&size=20` — **paginado (Bloque 8)**:
+- `GET /admin/messages?status=NEW|READ|ARCHIVED&page=0&size=20` — **paginado**:
   respuesta `{items: Message[], page, size, totalElements, totalPages, last}`. `status`
   opcional (sin filtro → todo); orden fijo determinista `createdAt DESC, id DESC` (desempate
   por UUID v7). `page` 0-based (default `0`), `size` 1..100 (default `20`); `page<0` o
   `size` fuera de rango → `400`; `status` inválido → `400`.
 - `GET /admin/messages/{id}` → detalle (no muta estado). `DELETE` → `204`.
-- `GET /admin/messages/unread-count` → `200 {"count": N}` (**Sesión 2 develop**):
+- `GET /admin/messages/unread-count` → `200 {"count": N}`:
   contador de mensajes con status `NEW` para el badge del panel. Sin parámetros.
 - `PATCH /admin/messages/{id}/read` y `.../archive` → transiciones libres e idempotentes
   (any→READ / any→ARCHIVED; repetir = `200` no-op). Sin evicts de caché
@@ -298,7 +299,7 @@ La auditoría es write-only (sin endpoint de lectura) de momento.
 ### Storage (`POST /admin/storage?use={avatar|thumbnail|gallery|image|cv}`)
 Multipart: parte `file` **obligatoria** (`@RequestPart`) + `use` por **query o form field, nunca
 ambos** (si Spring recibe el mismo parámetro duplicado los une con coma → `400` "Uso no permitido").
-- `200` → `{ "url": "https://.../files/<uuid>.<ext>" }` (montado con `APP_STORAGE_PUBLIC_URL`);
+- `200` → `{ "url": "https://.../files/<uuid>.<ext>", "width": 400, "height": 400 }` (`width`/`height` `null` en PDF; url montada con `APP_STORAGE_PUBLIC_URL`);
   la URL la sirve `GET /files/**`, que es **público** y hace de proxy del bucket S3 (el S3 no
   se expone). El bucket lo crea la API al arrancar; la configuración, en [STORAGE.md](STORAGE.md).
 - Validación por **magic bytes** (no extensión): `jpeg/png/webp`; `pdf` **solo para `cv`** → sino
@@ -308,6 +309,12 @@ ambos** (si Spring recibe el mismo parámetro duplicado los une con coma → `40
 - No muta entidades ni hace evicts por sí mismo. El borrado de huérfanos sí existe: al borrar o
   editar un proyecto, certificado o el profile, `OrphanFileCleaner` elimina los ficheros que
   dejan de estar referenciados (última referencia perdida y nombre con patrón `UUID.(jpg|png|webp|pdf)`).
+
+- `GET /admin/storage/uses` → guía de usos admitidos: `[{ use, label, formats, recommendation }]`.
+- `GET /admin/storage?page=0&size=24` → objetos del bucket paginados (`size` 1..100, `{items, page, size, totalElements,
+  totalPages, last}`), más recientes primero; `400` si `page`/`size` fuera de rango.
+- `DELETE /admin/storage/{name}` → `204` (idempotente). `400` si `name` no es `<uuid>.<ext>` gestionado;
+  `409` si algún perfil/proyecto/certificado aún lo usa (el detalle dice dónde).
 
 ### Ficheros (`GET /files/{name}`)
 Público, sin autenticación. Proxy en streaming del objeto del bucket; no existe resource handler
@@ -326,7 +333,7 @@ sobre disco desde que el almacenamiento es S3.
   `APP_AUTH_OTP_ENABLED=true`; con el flag apagado el login sigue siendo de un solo paso.
   `400` si falta `enabled`. Auditoría: `UPDATE` / `USER` con detalle `otp-enabled:<valor>`.
 
-## Hardening por entorno (Sesión 5)
+## Hardening por entorno
 
 Al arrancar, la API revisa la configuración y escribe `WARN` en el log (`StartupSecurityWarnings`):
 
@@ -338,7 +345,7 @@ Al arrancar, la API revisa la configuración y escribe `WARN` en el log (`Startu
 - Lo mismo para el correo de seguridad: con `APP_MAIL_SECURITY_RESET=true` o los avisos de sesión
   activos, sin `APP_CONTACT_FROM_EMAIL` no sale ningún correo.
 
-Variables de la sesión: `APP_FRONT_RESET_URL`, `APP_RESET_RATE_MAX_IP`, `APP_RESET_RATE_WINDOW`,
+Variables de este bloque: `APP_FRONT_RESET_URL`, `APP_RESET_RATE_MAX_IP`, `APP_RESET_RATE_WINDOW`,
 `APP_AUTH_OTP_ENABLED`, `APP_AUTH_OTP_TTL`, `APP_AUTH_OTP_MAX_ATTEMPTS`, `APP_AUTH_OTP_RESEND_COOLDOWN`,
 `APP_MAIL_SECURITY_LOGIN`,
 `APP_MAIL_SECURITY_LOGOUT`, `APP_MAIL_SECURITY_RESET` (ver `.env.example`).

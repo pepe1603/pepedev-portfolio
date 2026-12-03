@@ -1,6 +1,6 @@
 # Almacenamiento — pepedev-portfolio
 
-Por qué los ficheros del portafolio viven en un bucket S3 en un bucket S3 (hoy Garage; el SDK es el de MinIO, válido para cualquier S3) y no en un directorio
+Por qué los ficheros del portafolio viven en un bucket S3 (hoy Garage; el SDK es el de MinIO, válido para cualquier S3) y no en un directorio
 del disco, y qué decisiones **no** volver a abrir sin motivo nuevo. Si llegas aquí para cambiar
 algo, léete primero la sección 4: la mitad de este documento son opciones descartadas a
 propósito, y volver a proponerlas sin un problema nuevo es dar vueltas en círculo.
@@ -109,7 +109,7 @@ elegir el proxy:
 
 Y lo que se gana:
 
-- **El bucket sigue siendo privado.** No hay política de lectura anónima, así que la URL no
+- **El bucket sigue siendo privado** (en dev; en producción el bucket de imágenes se abre a lectura anónima, ver §9). No hay política de lectura anónima, así que la URL no
   sirve solo con conocerla: hoy el nombre es un UUID, pero quien pueda escribir en el bucket
   podría poner un `logo.png` y se serviría igual. Con el bucket público eso pasa; aquí no.
 - **El navegador no necesita alcanzar el S3 nunca.** Esto es lo que decide el paso a Docker:
@@ -159,9 +159,9 @@ Estas son decisiones, no despistes pendientes.
 
 | No hay | Por qué |
 |---|---|
-| **Bucket con lectura anónima** | Haría innecesaria la URL estable de la §2 y que cualquier URL servida sea pública para siempre. Con el proxy, leer ya exige pasar por la API. |
-| **URL presignada de MinIO** | Caduca, y como mucho a 7 días. Aquí las URLs se guardan en la base de datos para siempre: una presignada en el momento de subir el CV haría que el CV dejara de abrirse pasado ese plazo. Descartado por la caducidad, no por la complejidad. |
-| **302 a una presignada corta en cada visita** | Arregla el anterior sin caducidad en la base de datos, pero obliga al navegador a alcanzar MinIO —imposible dentro de Docker— y gasta una petición extra en cada imagen. Se descarta con el §3. |
+| **Bucket con lectura anónima** | *Descartado en el diseño original; el §9 lo adopta solo para el bucket de imágenes en producción (`files.<dominio>`), manteniendo la URL estable.* Haría innecesaria la URL estable de la §2 y que cualquier URL servida sea pública para siempre. Con el proxy, leer ya exige pasar por la API. |
+| **URL presignada del S3** | Caduca, y como mucho a 7 días. Aquí las URLs se guardan en la base de datos para siempre: una presignada en el momento de subir el CV haría que el CV dejara de abrirse pasado ese plazo. Descartado por la caducidad, no por la complejidad. |
+| **302 a una presignada corta en cada visita** | Arregla el anterior sin caducidad en la base de datos, pero obliga al navegador a alcanzar el S3 —imposible dentro de Docker— y gasta una petición extra en cada imagen. Se descarta con el §3. |
 | **SDK de AWS v2 en lugar del de MinIO** | Son ~30 dependencias (netty, httpclient5, eventstream, tres clientes HTTP) para hablar con el mismo protocolo. Si algún día el destino fuese AWS, el protocolo S3 ya está: el cambio cabe en `S3Properties` y `MinioConfig`. |
 | **`io.minio:minio` 9.x** | A partir de la 8.6 arrastra okhttp 5, que es Kotlin Multiplatform, y Maven no resuelve solo la variante `okhttp-jvm`: habría que añadirla a mano. Se usa la 8.5.17, con API idéntica para lo que se usa aquí. Subir de versión es un commit de una línea más ese `okhttp-jvm`. |
 | **Barrido periódico de huérfanos** | Hoy los huérfanos se limpian al borrar o sustituir en proyecto, certificado o CV del perfil, que es donde se sabe que algo dejó de usarse. Los avatares sustituidos **no** se barren a propósito: se conservan por si se quiere volver a ellos (ver §3.bis). Listar el bucket entero para cazar huérfanos tiene sentido cuando hay muchas subidas que se quedan a medias; para un admin solo, no. Cuando se añada, listar es más barato que recorrer un sistema de ficheros. |
@@ -244,19 +244,16 @@ StorageReferenceChecker → usages(fileName): dónde se usa; inferUse(fileName):
 StorageUse             → label + formatos + recomendación de cada tipo de subida
 ```
 
-## 8. Qué queda para el paso a Docker y a Nuxt
+## 8. Del paso a Docker (hecho) y lo que queda
 
-Nada de esto está hecho, y nada de ello bloquea lo que sí está:
-
-- **MinIO ya no se usa como servidor**: se probó externo y finalmente el storage vive en el
-  compose con **Garage** (ver §9). Solo se cambia `APP_S3_ENDPOINT` y las credenciales; el SDK
-  `io.minio` es S3-compatible, así que la API no cambia (de ahí que `MinioConfig` conserve el nombre).
-- **Que la API alcance a Garage por la red del compose**, y que `APP_STORAGE_PUBLIC_URL` pase a ser el dominio público detrás del proxy TLS.
-- **Que Nuxt consuma `/files/**`** sin cambios: es la misma URL de siempre, así que el front
-  no necesita enterarse de nada.
-- **Copiar el bucket al desplegar en Hostinger**, donde los ficheros de producción dejarán de
-  estar en el `tarball` que hoy se manda por `rsync`. Es el punto donde sí hace falta decidir
-  entre volúmenes y réplicas.
+- **MinIO ya no se usa como servidor**: el storage vive en el compose con **Garage** (ver §9).
+  El SDK `io.minio` es S3-compatible, así que la API no cambió (de ahí que `MinioConfig`
+  conserve el nombre); solo cambian `APP_S3_ENDPOINT` y las credenciales.
+- La API alcanza a Garage por la red del compose, y `APP_STORAGE_PUBLIC_URL` es el dominio
+  público detrás de Caddy en producción.
+- Nuxt consume `/files/**` sin cambios: es la misma URL de siempre.
+- **Pendiente**: copiar el bucket fuera del VPS. `scripts/backup.sh` lo respalda en local
+  (ver [PRODUCCION.md §7](PRODUCCION.md)); sacar la copia del servidor es manual.
 
 ## 9. Garage en el compose: bucket público y CV privado
 

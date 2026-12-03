@@ -1,28 +1,31 @@
-# Guía de producción — pepedev-portfolio (backend API)
+# Guía de producción — pepedev-portfolio
 
-Runbook para desplegar `api` (Spring Boot 4.1.1 · Java 21) detrás de un proxy con TLS.
-**No hay infraestructura desplegada todavía**: esta es la guía canónica para cuando exista.
+Runbook para desplegar el stack (web, API, Postgres, Redis, Garage y Caddy) en un VPS con
+Docker Compose. **El camino vigente es Docker: el procedimiento está en el [§7](#7-docker-en-el-vps-garage-recursos-swap-y-backups)**;
+los apartados 1–6 son la referencia de variables, verificación y operación.
 
-## 1. Arquitectura objetivo
+## 1. Arquitectura
 
 ```
-Internet ── HTTPS:443 ──> proxy (Caddy/nginx) ── HTTP:8080 ──> API (spring-boot:run o jar)
-                                                          ├──> PostgreSQL (ya en Terramount)
-                                                          └──> Redis (ya en Terramount)
+Internet ── HTTPS:443 ──> Caddy ──> web:3000            (<dominio>)
+                                ├─> api:8080            (api.<dominio>, solo rutas públicas)
+                                ├─> garage:3902         (files.<dominio>, imágenes)
+                                └─> garage:3900         (s3.<dominio>, URLs firmadas del CV)
+api ──> postgres · redis · garage   (red interna del compose, sin puertos públicos)
 ```
 
-- El proxy termina TLS, hace passthrough al puerto 8080 y **re-escribe la cabecera
-  `X-Forwarded-*`/`Host`**. La API ya usa `server.forward-headers-strategy: framework`,
-  así las cookies, links y el rate limit por IP ven la IP real del cliente.
-- Como no hay Docker, el despliegue es: **jar + systemd** en el mismo host del proxy.
+- Caddy termina TLS y re-escribe `X-Forwarded-*`/`Host`. La API usa
+  `server.forward-headers-strategy: framework`, así las cookies, links y el rate limit por IP
+  ven la IP real del cliente.
+- El despliegue es **solo Docker**: ya no se documenta jar + systemd.
 
-## 2. Variables de entorno (`/etc/api.env`, permiso `600`)
+## 2. Variables de entorno (`.env` en la raíz del repo, permiso `600`)
 
 Copiar de `.env.example` y **ajustar**:
 
 | Variable | Producción | Notas |
 |---|---|---|
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<host>:5432/portfolio` | apuntar a la BD real, no al túnel |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://postgres:5432/portfolio` | el compose ya apunta al servicio `postgres` |
 | `SPRING_DATASOURCE_USERNAME`/`PASSWORD` | usuario de la BD | `APP_ADMIN_*` **no** sirve para JDBC |
 | `SPRING_DATA_REDIS_HOST`/`PORT`/`PASSWORD` | Redis del nodo | |
 | `APP_JWT_SECRET` / `APP_JWT_REFRESH_SECRET` | `openssl rand -base64 64` (dos **distintos**) | **rotar antes de exponer**; rotar = invalidar refresh |
@@ -50,88 +53,52 @@ Notas:
 ## 3. Build y arranque
 
 ```bash
-cd api
-./mvnw -q -DskipTests package            # genera target/api-*.jar
-APP_...=/etc/api.env           # conjunto de vars de producción
-
-# arranque manual (pruebas)
-setsid nohup bash -c 'set -a; . /etc/api.env; set +a; \
-  exec java -jar target/api-*.jar' > /var/log/api.log 2>&1 &
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-### systemd (recomendado)
+Las imágenes se construyen con `docker/Dockerfile.api` y `docker/Dockerfile.web`; el entrypoint
+de la API está en `docker/entrypoint.api.sh`. Sin Docker (solo desarrollo):
+`cd api && ./mvnw spring-boot:run`.
 
-```ini
-# /etc/systemd/system/api.service
-[Unit]
-Description=api (Spring Boot)
-After=network-online.target
-Wants=network-online.target
+## 4. Proxy TLS (Caddy)
 
-[Service]
-Type=simple
-User=portfolio
-WorkingDirectory=/srv/portfolio/api
-EnvironmentFile=/etc/api.env
-ExecStart=/usr/bin/java -jar /srv/portfolio/api/target/api-*.jar
-SuccessExitStatus=143
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now api
-sudo systemctl restart api && sudo journalctl -u api -f
-```
-
-## 4. Proxy TLS (Caddy como ejemplo)
-
-```caddyfile
-pepe1603.dev {
-    reverse_proxy 127.0.0.1:8080
-    request_body { max_size 21MB }   # algo por encima de los 20MB de max-request-size
-}
-```
+Caddy va en el compose (`docker/Caddyfile`, `SITE_DOMAIN` por entorno); la tabla de hosts está
+en el §7.
 
 - **No** tocar `max-file-size`/`max-request-size` del yaml (15/20 MB); los rechazos por exceso
   ya devuelven `413` ProblemDetail JSON por `ApiExceptionHandler`/`JsonErrorController`.
-- Si se usa nginx: `client_max_body_size 21m;` + `X-Forwarded-Proto`/`X-Forwarded-For`
-  (el `forward-headers-strategy: framework` ya los respeta).
+- Las subidas del panel van por el BFF de Nuxt (`web`), no por `api.<dominio>`.
 
 ## 5. Verificación tras el despliegue
 
+`/actuator`, `/admin` y Swagger dan 404 desde fuera (Caddy); el health se mira dentro del VPS.
+
 ```bash
-curl -s https://pepe1603.dev/actuator/health                      # {"status":"UP"}
-curl -s https://pepe1603.dev/public/profile | jq .                # JSON público + ETag
-curl -s -o /dev/null -w '%{http_code}\n' https://pepe1603.dev/swagger-ui.html   # 200
-curl -s -X POST https://pepe1603.dev/auth/login -H 'Content-Type: application/json' \
-     -d '{"email":"admin@pepe1603.dev","password":"correcta"}'    # 200 + Set-Cookie ...Secure
-curl -s -X POST https://pepe1603.dev/contact -H 'Content-Type: application/json' -d '{}'
-                                                                  # 400 ProblemDetail + errors[]
+docker compose ps                                                  # todos "healthy"
+curl -s https://api.pepe1603.dev/public/profile | jq .             # JSON público + ETag
+curl -s -X POST https://api.pepe1603.dev/auth/login -H 'Content-Type: application/json' \
+     -d '{"email":"<email-admin>","password":"<password>"}'          # 200 + Set-Cookie ...Secure
+curl -s -X POST https://api.pepe1603.dev/contact -H 'Content-Type: application/json' -d '{}'
+                                                                   # 400 ProblemDetail + errors[]
 ```
 
 Checklist de seguridad visible en la respuesta del login:
 - `Set-Cookie: ...; Secure; HttpOnly; SameSite=Lax; Path=/auth` ✔
-- acceso por `http://` redirigido a `https://` (cortesía del proxy) ✔
-- `/swagger-ui.html` expuesto: si no se quiere público en prod, bloquearlo en el proxy
-  (la API no lo protege por diseño; está pensado para dev).
+- acceso por `http://` redirigido a `https://` (cortesía de Caddy) ✔
+- `/swagger-ui.html` y `/actuator` no accesibles desde fuera ✔
 
 ## 6. Operación
 
-- **Actualización**: `git pull` → `./mvnw -q -DskipTests package` → `systemctl restart`.
+- **Actualización**: `git pull` → `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
   Flyway aplica migraciones nuevas en arranque (`ddl-auto: validate`; las migraciones
   **son inmutables**: nunca editar una ya aplicada).
 - **Ficheros**: viven en el bucket, no en el servidor. El borrado de huérfanos es
   best-effort (tras el cambio en BD). Ya no hay un `find` de ficheros de más de 90 días: lo
   equivalente sería listar objetos del bucket cuya `lastModified` sea antigua y comprobar que
   ninguna URL de la BD los referencia. Está sin hacer a propósito (docs/STORAGE.md §4).
-- **Backups**: PostgreSQL (pg_dump) y **el bucket** (`mc mirror` a otra ubicación, o el que
-  traiga el despliegue); la caché Redis es reconstruible sola.
-- **Monitor**: `/actuator/health` (incluye `db`, `redis`, `mail`).
+- **Backups**: PostgreSQL y **Garage** con `scripts/backup.sh` (ver §7); la caché Redis es
+  reconstruible sola.
+- **Monitor**: `/actuator/health` desde dentro de la red (incluye `db`, `redis`, `mail`).
 - **Rotación de JWT**: cambiar `APP_JWT_SECRET`/`APP_JWT_REFRESH_SECRET` invalida todos los
   refresh (session de todos fuera); programarlo en horario de bajo tráfico.
 
@@ -175,4 +142,10 @@ echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl --s
 ```
 
 Para restaurar Garage, usar el snapshot de `garage/meta/snapshots/` (la copia en caliente del
-LMDB no es fiable). Copiar los backups fuera del VPS (p. ej. a Terramount).
+LMDB no es fiable). Copiar los backups fuera del VPS (otro servidor o almacenamiento externo).
+
+## 8. Pendiente / opcional
+
+- `docker/Caddyfile` no fija ningún límite de tamaño de subida: el tope real lo ponen la API
+  (5 MB imágenes / 10 MB CV, y 15/20 MB de multipart) y el BFF de `web`. Si se quisiera cortar
+  antes, en el proxy, habría que añadirlo al Caddyfile (aún no está hecho).
