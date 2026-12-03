@@ -1,0 +1,33 @@
+# Proxy TLS de producción (docker-compose.prod.yml). Caddy saca los certificados solo.
+# SITE_DOMAIN llega por entorno, p. ej. pepe1603.dev.
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+api.{$SITE_DOMAIN} {
+	# La API de admin nunca es pública: el panel la usa por el BFF de Nuxt, que habla con
+	# api:8080 por la red interna. Desde fuera solo existe lo público.
+	@interno path /admin /admin/* /actuator /actuator/* /swagger-ui* /v3/api-docs*
+	respond @interno 404
+	reverse_proxy api:8080
+}
+
+files.{$SITE_DOMAIN} {
+	# Imágenes públicas: endpoint web de Garage (solo lectura anónima). Garage elige el
+	# bucket por el Host, así que se reescribe al nombre del bucket público.
+	encode zstd gzip
+	reverse_proxy garage:3902 {
+		header_up Host {$APP_S3_BUCKET:portfolio}
+	}
+}
+
+s3.{$SITE_DOMAIN} {
+	# API S3 de Garage, solo para las URLs firmadas del CV (bucket privado). La firma
+	# incluye el Host, por eso aquí NO se reescribe. Solo lectura: aunque se filtrara la
+	# clave, desde fuera no se puede escribir ni borrar.
+	@escritura not method GET HEAD
+	respond @escritura 405
+	reverse_proxy garage:3900
+}

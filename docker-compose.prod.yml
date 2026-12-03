@@ -1,0 +1,41 @@
+# Override de producción (VPS). Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Solo Caddy (80/443) mira a Internet; el resto queda en la red interna de Docker.
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  garage:
+    ports: !reset []
+  api:
+    ports: !reset []
+  web:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      APP_S3_BUCKET: ${APP_S3_BUCKET:-portfolio}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    depends_on:
+      - web
+      - api
+      - garage
+
+volumes:
+  caddy_data:
+  caddy_config:
