@@ -92,7 +92,11 @@ public class StorageService {
      */
     @PostConstruct
     void ensureBucket() {
-        String bucket = s3Properties.getBucket();
+        ensureBucket(s3Properties.getBucket());
+        ensureBucket(s3Properties.getPrivateBucket());
+    }
+
+    private void ensureBucket(String bucket) {
         try {
             boolean exists = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucket).build());
             if (!exists) {
@@ -103,7 +107,7 @@ public class StorageService {
             }
         } catch (Exception e) {
             throw new IllegalStateException("No se pudo preparar el bucket " + bucket
-                    + " en " + s3Properties.getEndpoint() + ". ¿Está MinIO levantado?", e);
+                    + " en " + s3Properties.getEndpoint() + ". ¿Está el storage levantado y se ejecutó scripts/garage-init.sh?", e);
         }
     }
 
@@ -124,7 +128,7 @@ public class StorageService {
             // -1 como tamaño de parte deja que el SDK elija el troceado: los ficheros van de
             // unos pocos KB a 10 MB y no merece la pena decidir aquí el umbral.
             minioClient.putObject(PutObjectArgs.builder()
-                    .bucket(s3Properties.getBucket())
+                    .bucket(bucketFor(name))
                     .object(name)
                     .headers(Map.of("Content-Type", CONTENT_TYPES.get(extension)))
                     .stream(in, file.getSize(), -1L)
@@ -169,23 +173,25 @@ public class StorageService {
         }
         List<StorageObjectResponse> objects = new ArrayList<>();
         try {
-            Iterable<Result<Item>> results = minioClient.listObjects(ListObjectsArgs.builder()
-                    .bucket(s3Properties.getBucket())
-                    .recursive(true)
-                    .build());
-            for (Result<Item> result : results) {
-                Item item = result.get();
-                if (item.isDir()) {
-                    continue;
+            for (String bucket : List.of(s3Properties.getBucket(), s3Properties.getPrivateBucket())) {
+                Iterable<Result<Item>> results = minioClient.listObjects(ListObjectsArgs.builder()
+                        .bucket(bucket)
+                        .recursive(true)
+                        .build());
+                for (Result<Item> result : results) {
+                    Item item = result.get();
+                    if (item.isDir()) {
+                        continue;
+                    }
+                    String key = item.objectName();
+                    objects.add(new StorageObjectResponse(
+                            key,
+                            baseUrl + "/" + key,
+                            item.size(),
+                            item.lastModified().toInstant(),
+                            contentTypeFor(key),
+                            useFor(key, declaredUses)));
                 }
-                String key = item.objectName();
-                objects.add(new StorageObjectResponse(
-                        key,
-                        baseUrl + "/" + key,
-                        item.size(),
-                        item.lastModified().toInstant(),
-                        contentTypeFor(key),
-                        useFor(key, declaredUses)));
             }
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo listar el bucket", e);
@@ -300,6 +306,19 @@ public class StorageService {
         return name != null && STORAGE_FILE_NAME.matcher(name).matches();
     }
 
+    /**
+     * El PDF es solo el CV, y el CV es privado: va al bucket sin web y se lee con URL firmada.
+     * shortcut: el bucket se decide por extensión; si algún día hay un PDF público o una imagen
+     * privada, guardar el bucket en {@code storage_files} y leerlo de ahí.
+     */
+    public String bucketFor(String name) {
+        return isPrivate(name) ? s3Properties.getPrivateBucket() : s3Properties.getBucket();
+    }
+
+    public static boolean isPrivate(String name) {
+        return name != null && name.endsWith(".pdf");
+    }
+
     public static String contentTypeFor(String name) {
         int dot = name.lastIndexOf('.');
         return dot < 0 ? null : CONTENT_TYPES.get(name.substring(dot + 1));
@@ -317,7 +336,7 @@ public class StorageService {
             // Borrar un objeto que no existe no falla en S3, igual que antes deleteIfExists
             // no fallaba sobre un fichero ausente.
             minioClient.removeObject(RemoveObjectArgs.builder()
-                    .bucket(s3Properties.getBucket())
+                    .bucket(bucketFor(fileName))
                     .object(fileName)
                     .build());
         } catch (Exception ignored) {

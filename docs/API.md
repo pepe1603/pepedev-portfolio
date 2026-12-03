@@ -299,7 +299,7 @@ La auditoría es write-only (sin endpoint de lectura) de momento.
 Multipart: parte `file` **obligatoria** (`@RequestPart`) + `use` por **query o form field, nunca
 ambos** (si Spring recibe el mismo parámetro duplicado los une con coma → `400` "Uso no permitido").
 - `200` → `{ "url": "https://.../files/<uuid>.<ext>" }` (montado con `APP_STORAGE_PUBLIC_URL`);
-  la URL la sirve `GET /files/**`, que es **público** y hace de proxy del bucket S3 (MinIO no
+  la URL la sirve `GET /files/**`, que es **público** y hace de proxy del bucket S3 (el S3 no
   se expone). El bucket lo crea la API al arrancar; la configuración, en [STORAGE.md](STORAGE.md).
 - Validación por **magic bytes** (no extensión): `jpeg/png/webp`; `pdf` **solo para `cv`** → sino
   `415`. Tamaño `413`: 5 MB imágenes / 10 MB CV (y globales multipart 15/20 MB del contenedor).
@@ -316,7 +316,7 @@ sobre disco desde que el almacenamiento es S3.
   `image/webp`, `application/pdf`), `Content-Length` y `ETag`; responde `304` si vuelve con
   `If-None-Match` igual.
 - `404` si el nombre no es `UUID.(jpg|png|webp|pdf)` (no se busca en el bucket) **o** si el objeto
-  no está. Un MinIO que no responde es `500`, para no confundirse con un fichero que no existe.
+  no está. Un S3 que no responde es `500`, para no confundirse con un fichero que no existe.
 - La forma de la URL es contrato: es la que está guardada en `avatarUrl`, `cvUrlEs/En`,
   `thumbnailUrl`, `gallery[].url` e `imageUrl`. Cambiarla obliga a migrar esas filas.
 

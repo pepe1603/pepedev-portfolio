@@ -47,7 +47,8 @@ public class FileServingController {
     @ApiResponse(responseCode = "404", description = "Nombre fuera del patrón o objeto que no existe en el bucket")
     public ResponseEntity<StreamingResponseBody> file(@PathVariable String name,
                                                       @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
-        if (!StorageService.isManagedName(name)) {
+        // El CV vive en el bucket privado y solo sale por URL firmada (GET /public/cv/{lang}).
+        if (!StorageService.isManagedName(name) || StorageService.isPrivate(name)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fichero no encontrado");
         }
         GetObjectResponse object = open(name);

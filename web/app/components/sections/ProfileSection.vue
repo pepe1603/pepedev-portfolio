@@ -25,10 +25,13 @@ const props = defineProps<{
 
 const lang = useLang()
 
-// El CV sigue el idioma activo de la cabecera. No se llama a
-// GET /public/cv/{lang} porque la respuesta es un 302 a esta misma URL:
-// el boton ya apunta al destino y el browser sigue el redirect solo.
-const cvUrl = computed(() => (lang.value === 'en' ? props.profile.cvUrlEn : props.profile.cvUrlEs))
+// El CV sigue el idioma activo de la cabecera. Es privado: el PDF vive en un
+// bucket sin acceso web, así que el boton va a GET /public/cv/{lang}, que
+// responde 302 a una URL firmada de pocos minutos. La URL del DTO solo dice
+// si hay CV; enlazarla directamente daría 404.
+const { apiBase } = useRuntimeConfig().public
+const hasCv = computed(() => !!(lang.value === 'en' ? props.profile.cvUrlEn : props.profile.cvUrlEs))
+const cvUrl = computed(() => `${apiBase}/public/cv/${lang.value}`)
 
 // El avatar puede apuntar a un fichero del bucket o a una URL de fuera
 // (hosting propio, imagen pública...). NuxtImg solo se usa con el bucket: pasa
@@ -161,7 +164,7 @@ const socialLinks = computed<SocialLink[]>(() => {
         </div>
 
         <!-- CV -->
-        <div v-if="cvUrl">
+        <div v-if="hasCv">
           <UButton
             :href="cvUrl"
             target="_blank"

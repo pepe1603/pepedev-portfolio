@@ -1,5 +1,6 @@
 # Docker Compose para pepedev-portfolio (desarrollo local / despliegue).
-# Uso: docker compose up -d --build
+# Uso:        docker compose up -d --build && ./scripts/garage-init.sh   (init solo la 1.ª vez)
+# Producción: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 name: pepedev-portfolio
 
 services:
@@ -14,6 +15,12 @@ services:
       - pgdata:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    # Techo para que Postgres no se coma el VPS; con 512 MB va sobrado para el portafolio.
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U portfolio_app -d portfolio"]
       interval: 10s
@@ -23,32 +30,81 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--requirepass", "${SPRING_DATA_REDIS_PASSWORD}", "--appendonly", "yes"]
+    # maxmemory por debajo del límite del contenedor: Redis expulsa claves (todas llevan TTL:
+    # caché, rate limits, OTP) antes de que el kernel lo mate por OOM.
+    command: ["redis-server", "--requirepass", "${SPRING_DATA_REDIS_PASSWORD}", "--appendonly", "yes",
+              "--maxmemory", "96mb", "--maxmemory-policy", "volatile-lru"]
     volumes:
       - redisdata:/data
     ports:
       - "6379:6379"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${SPRING_DATA_REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # Storage S3 (Garage). Un nodo, su propia clave y sus buckets: el público (imágenes,
+  # lectura web) y el privado (CV, solo URLs firmadas). Ver docs/STORAGE.md.
+  garage:
+    image: dxflrs/garage:v2.3.0
+    restart: unless-stopped
+    # --single-node: layout automático de un nodo. --default-bucket: crea el bucket público y
+    # la clave de la app a partir de las variables GARAGE_DEFAULT_* de abajo.
+    command: ["server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      GARAGE_DEFAULT_BUCKET: ${APP_S3_BUCKET:-portfolio}
+      GARAGE_DEFAULT_ACCESS_KEY: ${APP_S3_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${APP_S3_SECRET_KEY}
+    volumes:
+      - ./docker/garage.toml:/etc/garage.toml:ro
+      # Directorios del host (no volúmenes con nombre) para que scripts/backup.sh los copie.
+      - ./garage/meta:/var/lib/garage/meta
+      - ./garage/data:/var/lib/garage/data
+    # Solo la API S3, y solo en local: en dev las URLs firmadas del CV apuntan a
+    # localhost:3900. El 3903 (admin) no se publica nunca.
+    ports:
+      - "127.0.0.1:3900:3900"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   api:
     build:
       context: .
       dockerfile: docker/Dockerfile.api
     restart: unless-stopped
-    volumes:
-      - ./.env:/etc/portfolio.env:ro
+    # env_file en vez de montar el .env y cargarlo en el entrypoint: así `environment`
+    # gana sobre el .env y los hosts de abajo no los pisa el localhost del modo sin Docker.
+    env_file:
+      - ./.env
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/portfolio
       SPRING_DATASOURCE_USERNAME: portfolio_app
       SPRING_DATA_REDIS_HOST: redis
+      APP_S3_ENDPOINT: http://garage:3900
+      APP_S3_REGION: garage
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      garage:
         condition: service_healthy
     ports:
       - "8080:8080"
@@ -63,6 +119,10 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.web
+      args:
+        # Hosts extra para @nuxt/image (ipx), p. ej. files.pepe1603.dev. Va en build porque
+        # nuxt.config se evalúa al compilar.
+        NUXT_IMAGE_DOMAINS: ${NUXT_IMAGE_DOMAINS:-}
     restart: unless-stopped
     env_file:
       - ./web/.env

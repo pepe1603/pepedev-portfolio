@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,12 +56,14 @@ class StorageServiceBootstrapTest {
         service.ensureBucket();
 
         ArgumentCaptor<BucketExistsArgs> exists = ArgumentCaptor.forClass(BucketExistsArgs.class);
-        verify(minioClient).bucketExists(exists.capture());
-        assertThat(exists.getValue().bucket()).isEqualTo(BUCKET);
+        verify(minioClient, times(2)).bucketExists(exists.capture());
+        assertThat(exists.getAllValues()).extracting(BucketExistsArgs::bucket)
+                .containsExactly(BUCKET, "portfolio-private");
 
         ArgumentCaptor<MakeBucketArgs> make = ArgumentCaptor.forClass(MakeBucketArgs.class);
-        verify(minioClient).makeBucket(make.capture());
-        assertThat(make.getValue().bucket()).isEqualTo(BUCKET);
+        verify(minioClient, times(2)).makeBucket(make.capture());
+        assertThat(make.getAllValues()).extracting(MakeBucketArgs::bucket)
+                .containsExactly(BUCKET, "portfolio-private");
         assertThat(make.getValue().region()).isEqualTo("us-east-1");
     }
 

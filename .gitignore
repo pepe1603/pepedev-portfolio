@@ -3,6 +3,8 @@
 target/
 node_modules/
 uploads/
+# Datos de Garage (storage S3 del compose)
+/garage/
 .nuxt/
 .output/
 dist/
@@ -14,3 +16,9 @@ dist/
 *.log
 # Historial de sesiones de desarrollo (no versionado)
 docs-archive/
+
+
+# Claude Code
+.claude/
+CLAUDE.md
+.claude.json

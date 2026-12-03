@@ -556,8 +556,9 @@ async function confirmDelete() {
           class="flex flex-col"
           :ui="{ root: CARD_INTERACTIVA, body: 'flex flex-1 flex-col' }"
         >
+          <!-- El CV vive en un bucket privado: su URL guardada da 404, solo sale por /public/cv/{lang}. -->
           <a
-            :href="object.url"
+            :href="isPdf(object) ? undefined : object.url"
             target="_blank"
             rel="noopener noreferrer"
             class="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -651,6 +652,7 @@ async function confirmDelete() {
               <div class="flex items-center justify-between gap-1">
                 <div class="flex gap-1">
                   <UButton
+                    v-if="!isPdf(object)"
                     label="Copiar URL"
                     icon="i-lucide-link"
                     color="neutral"
@@ -659,6 +661,7 @@ async function confirmDelete() {
                     @click="copyUrl(object)"
                   />
                   <UButton
+                    v-if="!isPdf(object)"
                     label="Descargar"
                     icon="i-lucide-download"
                     color="neutral"

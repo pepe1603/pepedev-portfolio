@@ -1,0 +1,26 @@
+# Garage (S3 compatible) para el storage del portafolio: un solo nodo junto a la app.
+# Los secretos NO van aquí: llegan por entorno (GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "lmdb"
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+# API S3: la usa la API por la red interna y, firmadas, las descargas del CV (s3.<dominio>).
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+
+# Endpoint web: lectura anónima del bucket público (files.<dominio>). Caddy pone de Host
+# el nombre del bucket, así que root_domain no se usa en la práctica.
+[s3_web]
+bind_addr = "[::]:3902"
+root_domain = ".web.garage.localhost"
+index = "index.html"
+
+# API de administración: nunca se publica (sin `ports` en el compose).
+[admin]
+api_bind_addr = "[::]:3903"

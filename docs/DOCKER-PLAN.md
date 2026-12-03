@@ -21,14 +21,14 @@ rama `feature/docker`. No se ha hecho push todavía.
 
 - [x] `docker/Dockerfile.api` (multi-stage Maven → Temurin JRE alpine).
 - [x] `docker/Dockerfile.web` (multi-stage pnpm → node runtime SSR).
-- [x] `docker/entrypoint.api.sh` (carga `/etc/portfolio.env` con shell).
-- [x] `docker-compose.yml` con `postgres`, `redis`, `minio`, `api`, `web`.
+- [x] `docker/entrypoint.api.sh` (carga `/etc/portfolio.env` si existe; en compose el `.env` entra por `env_file`).
+- [x] `docker-compose.yml` con `postgres`, `redis`, `garage`, `api`, `web` (límites de memoria/CPU en postgres, redis y garage).
 - [x] `.dockerignore` (raíz, `api/`, `web/`).
 - [x] Ajuste Nuxt: `runtimeConfig.apiBaseServer` + `NUXT_API_BASE_SERVER` para SSR.
 - [ ] Instalar Docker en la máquina de desarrollo y levantar `docker compose up -d --build`.
-- [ ] Verificar healthchecks (`/actuator/health`, web, minio).
+- [ ] Verificar healthchecks (`/actuator/health`, web, garage).
 - [ ] Probar flujo completo: login admin, subida de media, CV, contacto, imágenes.
-- [x] MinIO sacado del stack de la app: storage externo (VPS Terramount/Hostinger o AWS S3). Sin servicio MinIO en el compose.
+- [x] Storage de vuelta en el stack, ahora con Garage: bucket público (imágenes, 5 GB) y privado (CV, URLs firmadas). `scripts/garage-init.sh` la 1.ª vez.
 - [ ] Añadir healthcheck de web validado (respuestas 200).
 - [ ] Documentar variables de entorno necesarias para Docker en `.env.example`.
 
@@ -38,13 +38,13 @@ rama `feature/docker`. No se ha hecho push todavía.
 - [ ] Añadir script `scripts/dev.sh` (o Makefile) para `docker compose up`.
 - [ ] Definir volúmenes nombrados y política de backup local (pg_dump, mc mirror).
 - [ ] Probar migración Flyway en contenedor limpio (BD vacía).
-- [ ] Probar bucket: la API crea `portfolio` al arrancar (en AWS requiere permisos de creacion; en MinIO del VPS, igual).
-- [ ] Documentar la URL del MinIO/S3 del VPS y las credenciales en `/etc/portfolio.env`.
+- [ ] Probar `scripts/garage-init.sh` y la descarga del CV por URL firmada.
+- [x] Backups: `scripts/backup.sh` (pg_dump + `garage/meta` + `garage/data`).
 
 ## 3. Proxy TLS y producción local
 
-- [ ] Añadir servicio `caddy` (o nginx) al compose con perfil `prod`.
-- [ ] Crear `docker-compose.prod.yml` (sin puertos expuestos de BD/Redis/MinIO).
+- [x] `docker-compose.prod.yml` con `caddy` (`docker/Caddyfile`) y sin puertos expuestos de BD/Redis/Garage/API/web.
+- [ ] Probar en el VPS (DNS de `api.`, `files.` y `s3.` apuntando al VPS).
 - [ ] Configurar `APP_JWT_REFRESH_COOKIE_SECURE=true`, CORS de producción.
 - [ ] `APP_STORAGE_PUBLIC_URL` y `NUXT_PUBLIC_API_BASE` con dominio real.
 - [ ] Probar TLS local con certificados de desarrollo (mkcert) o staging.

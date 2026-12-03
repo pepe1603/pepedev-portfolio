@@ -32,6 +32,22 @@ public class S3Properties {
     private String bucket;
 
     /**
+     * Bucket sin acceso web para lo que no debe ser público (hoy, el CV). Solo se lee con URLs
+     * firmadas de vida corta. El default va también en el campo para los tests que montan la
+     * clase con {@code new}.
+     */
+    @Value("${APP_S3_PRIVATE_BUCKET:portfolio-private}")
+    private String privateBucket = "portfolio-private";
+
+    /**
+     * Host con el que se firman las URLs presigned. La firma incluye el host, así que tiene que
+     * ser el que ve el navegador (en producción {@code https://s3.<dominio>}, el proxy hacia
+     * garage:3900), no el {@code garage:3900} de la red interna.
+     */
+    @Value("${APP_S3_PUBLIC_ENDPOINT:${APP_S3_ENDPOINT:http://localhost:9000}}")
+    private String publicEndpoint;
+
+    /**
      * S3 no tiene regiones de verdad, pero el protocolo las exige en la firma. MinIO acepta
      * cualquiera; se pone una explícita para no depender del default del SDK.
      */

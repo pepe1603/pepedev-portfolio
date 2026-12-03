@@ -1,4 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+// El tsconfig de este fichero no carga @types/node; solo se lee process.env.
+declare const process: { env: Record<string, string | undefined> }
+
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
@@ -114,6 +117,9 @@ export default defineNuxtConfig({
     // despues del redirect, asi que van los dos.
     // localhost:8080 va porque las URLs que la API devuelve (avatar, miniatura,
     // galeria) apuntan a su propio host via APP_STORAGE_PUBLIC_URL.
-    domains: ['4kwallpapers.com', 'picsum.photos', 'fastly.picsum.photos', 'localhost:8080']
+    // En producción las imágenes salen de files.<dominio> (Garage, bucket público): ese host
+    // llega por NUXT_IMAGE_DOMAINS al compilar (lista separada por comas).
+    domains: ['4kwallpapers.com', 'picsum.photos', 'fastly.picsum.photos', 'localhost:8080',
+      ...(process.env.NUXT_IMAGE_DOMAINS ?? '').split(',').map(d => d.trim()).filter(Boolean)]
   }
 })
