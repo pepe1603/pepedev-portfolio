@@ -3,9 +3,10 @@
 Portafolio web personal orientado a reclutadores y empresas.
 GitHub: <https://github.com/pepe1603>
 
-Proyecto en fase de **planificación**. El desarrollo se hace localmente (sin Docker,
-para no saturar la laptop) consumiendo PostgreSQL y Redis remotos; el empaquetado con
-Docker y la migración al VPS de producción llegan solo cuando todo funcione en local.
+Desarrollo de `web` y `api` **terminado** en `develop`; ahora en la fase de **empaquetado con
+Docker** (rama `feature/docker`), a falta de CI y del despliegue en el VPS de producción. El
+desarrollo diario se hace en local (sin Docker, para no saturar la laptop) consumiendo
+PostgreSQL y Redis remotos.
 
 ## Stack
 
@@ -17,9 +18,9 @@ Docker y la migración al VPS de producción llegan solo cuando todo funcione en
 | Persistencia | JPA / Hibernate + Flyway (migraciones versionadas) |
 | Base de datos | PostgreSQL |
 | Caché / rate limiting | Redis |
-| Almacenamiento | MinIO (bucket S3) local; en Docker dentro del monorepo después |
+| Almacenamiento | Garage (S3) en el compose: bucket público (imágenes) y privado (CV, URLs firmadas) |
 | Docs API | springdoc-openapi (Swagger UI) |
-| Empaquetado | Docker + docker compose (solo fase final) |
+| Empaquetado | Docker + docker compose (en curso, `feature/docker`) |
 
 > Decisión: Spring Boot sobre NestJS/Express porque ya domino Spring (JWT, Hibernate).
 > Detalles en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -36,7 +37,7 @@ Docker y la migración al VPS de producción llegan solo cuando todo funcione en
 
 | Nodo | Rol |
 |---|---|
-| Laptop | Desarrollo de `web` y `api` sin Docker, con MinIO en local para los ficheros |
+| Laptop | Desarrollo de `web` y `api` sin Docker, con un S3 local para los ficheros (o el Garage del compose) |
 | VPS Terramount (miniOS) | Entorno de desarrollo: aloja **PostgreSQL y Redis** que consume la laptop; además almacén de artefactos y backups |
 | VPS Hostinger | Producción oficial: front + API + proxy TLS + PostgreSQL + Redis, cuando todo funcione localmente |
 
@@ -49,17 +50,17 @@ Docker y la migración al VPS de producción llegan solo cuando todo funcione en
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Fases del desarrollo con checklists |
 | [docs/SETUP-FASE0-API.md](docs/SETUP-FASE0-API.md) | Guía paso a paso: Initializr, dependencias, secretos y primer arranque |
 | [docs/CORREO.md](docs/CORREO.md) | Por qué el envío es asíncrono y en un hilo propio, y qué alternativas se descartaron |
-| [docs/STORAGE.md](docs/STORAGE.md) | Por qué los ficheros van a un bucket S3 (MinIO) servido por proxy, y qué alternativas se descartaron |
+| [docs/STORAGE.md](docs/STORAGE.md) | Por qué los ficheros van a un bucket S3 (Garage) servido por proxy, y qué alternativas se descartaron |
 
 ## Estructura
 
 ```
 pepedev-portfolio/
 ├── api/              # Spring Boot (generado en start.spring.io)
-├── web/             # Nuxt 3 + TailwindCSS (a crear con nuxi)
+├── web/             # Nuxt 3 + TailwindCSS
 ├── docs/
-├── docker/          # Dockerfiles y compose (fase final)
-├── scripts/         # release.sh, backup.sh
+├── docker/          # Dockerfiles, Caddyfile, garage.toml (+ docker-compose*.yml en la raíz)
+├── scripts/         # backup.sh, garage-init.sh
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -68,23 +69,25 @@ pepedev-portfolio/
 ## Docker (desarrollo / despliegue)
 
 ```bash
-# 1. Copiar los .env (no versionados) a partir de los .example
+# 1. Copiar los .env (no versionados) a partir de los .example y rellenar secretos
+#    (JWT, SMTP, clave de Garage APP_S3_ACCESS_KEY/SECRET_KEY, GARAGE_RPC_SECRET...).
 cp .env.example .env
 cp web/.env.example web/.env
-# Rellenar secretos (JWT, SMTP, etc.) en ambos ficheros.
 
-# 2. Levantar todo (Postgres, Redis, API, Web). El storage (MinIO/AWS S3) es
-#    externo: ver APP_S3_ENDPOINT en .env (VPS Terramount/Hostinger o AWS S3).
+# 2. Levantar todo: Postgres, Redis, Garage (storage S3), API y Web.
 docker compose up -d --build
+
+# 3. Solo la primera vez: bucket privado del CV, cuotas y lectura web de las imágenes.
+./scripts/garage-init.sh && docker compose restart api
 
 # API:   http://localhost:8080/actuator/health
 # Web:   http://localhost:3000
-
-# El storage (MinIO/AWS S3) es externo: configurar APP_S3_ENDPOINT en .env.
 ```
 
-Los Dockerfiles viven en `docker/` (`Dockerfile.api`, `Dockerfile.web`); el compose
-está en la raíz (`docker-compose.yml`).
+Producción (Caddy con TLS, sin puertos internos expuestos):
+`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
+Subdominios, límites de recursos, swap y backups (`scripts/backup.sh`) en
+[docs/PRODUCCION.md §7](docs/PRODUCCION.md). Storage: [docs/STORAGE.md §9](docs/STORAGE.md).
 
 ## Comandos de desarrollo (sin Docker)
 

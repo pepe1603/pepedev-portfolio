@@ -56,7 +56,7 @@ Principios:
 | Frontend | Nuxt 3 + TailwindCSS | SSR/SSG → SEO obligatorio para portafolio; i18n integrado |
 | DB | PostgreSQL | Relacional, encaja con el modelo |
 | Caché | Redis | Rate limiting, caché de listados, refresh tokens revocados |
-| Almacenamiento | **Bucket S3 (MinIO) servido por proxy en la API** | El bucket es privado y `GET /files/**` hace de proxy: la URL pública no cambia de forma y no hay que migrar las URLs ya guardadas en la BD. Sin lectura anónima, sin URLs presignadas (caducan). Detalle y alternativas descartadas en [STORAGE.md](STORAGE.md) |
+| Almacenamiento | **Bucket S3 (Garage) servido por proxy en la API** | El bucket es privado y `GET /files/**` hace de proxy: la URL pública no cambia de forma y no hay que migrar las URLs ya guardadas en la BD. Sin lectura anónima, sin URLs presignadas (caducan). Detalle y alternativas descartadas en [STORAGE.md](STORAGE.md) |
 | Correo | **JavaMailSender + `ThreadPoolExecutor` propio, sin broker** | Best-effort: un SMTP caído nunca tumba una petición, así que el envío sale de la petición a un hilo dedicado con cola acotada. Sin RabbitMQ, reintentos ni outbox: a esta escala el correo perdido se recupera con un reenvío. Detalle y alternativas descartadas en [CORREO.md](CORREO.md) |
 | Modelo de datos | **Mínimo: 4 tablas + JSONB** | Un solo dueño y volumen pequeño; lista de presentación embebida, tabla solo si hay página/filtro propio. Detalle en [REQUIREMENTS §6](REQUIREMENTS.md#6-modelo-de-datos) |
 
@@ -139,7 +139,7 @@ APP_JWT_REFRESH_SECRET=***
 APP_CORS_ALLOWED_ORIGINS=http://localhost:3000,https://dominio.com
 SPRING_MAIL_HOST=***  SPRING_MAIL_PORT=***  SPRING_MAIL_USERNAME=***  SPRING_MAIL_PASSWORD=***
 APP_CONTACT_DEST_EMAIL=***
-APP_S3_ENDPOINT=http://localhost:9000   # prod/Docker: http://minio:9000
+APP_S3_ENDPOINT=http://localhost:9000   # Docker: http://garage:3900
 APP_S3_ACCESS_KEY=***  APP_S3_SECRET_KEY=***  APP_S3_BUCKET=portfolio  APP_S3_REGION=us-east-1
 APP_STORAGE_PUBLIC_URL=https://dominio.com/files   # base de las URLs guardadas en la BD
 JAVA_OPTS=-Xms128m -Xmx512m
@@ -174,7 +174,7 @@ Rollback: conservar penúltimo tarball/imagen etiquetada; re-desplegar en un com
 - Acceso por teclas combinadas = discreción de UI únicamente; la seguridad real es backend.
 - Rate limiting global del contacto con Redis (p. ej. Bucket4j).
 - CORS whitelist por variable de entorno; headers de seguridad en proxy y API.
-- Uploads: validación por magic bytes y tamaño, nombres UUID, bucket **privado** (sin lectura anónima) y `GET /files/**` como proxy, de forma que MinIO nunca se expone y toda lectura pasa por la API.
+- Uploads: validación por magic bytes y tamaño, nombres UUID, bucket **privado** (sin lectura anónima) y `GET /files/**` como proxy, de forma que el S3 nunca se expone y toda lectura pasa por la API.
 - Secrets nunca en git; `.env` con permisos 600 en servidores; rotación documentada.
 - Auditoría de dependencias periódica (`./mvnw versions:display-dependency-updates`, Dependabot).
 

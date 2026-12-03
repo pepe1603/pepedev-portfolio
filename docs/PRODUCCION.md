@@ -33,10 +33,13 @@ Copiar de `.env.example` y **ajustar**:
 | `APP_CONTACT_DEST_EMAIL` / `APP_CONTACT_FROM_EMAIL` | buzón destino + remitente verificado en Resend | si `FROM` vacío: no se notifica por mail (best-effort) |
 | `APP_LOGIN_RATE_*` / `APP_CONTACT_RATE_*` | mantener defaults o endurecer | 429 + `Retry-After` |
 | `APP_PUBLIC_CACHE_TTL` | `300` (segundos) | caché Redis de `/public/*` + ETag |
-| `APP_S3_ENDPOINT` | `http://minio:9000` (MinIO en Docker junto a la API) | si MinIO va en otra máquina, su host; nunca se publica a Internet |
-| `APP_S3_ACCESS_KEY` / `APP_S3_SECRET_KEY` | credenciales del bucket | **nunca** las de `minioadmin` |
-| `APP_S3_BUCKET` / `APP_S3_REGION` | `portfolio` / `us-east-1` | el bucket lo crea la API al arrancar |
-| `APP_STORAGE_PUBLIC_URL` | `https://pepe1603.dev/files` | debe ser la URL pública para construir URLs correctas. **Cambiarla obliga a migrar las URLs ya guardadas** en la BD |
+| `APP_S3_ENDPOINT` / `APP_S3_REGION` | `http://garage:3900` / `garage` (los pone el compose) | Garage en Docker junto a la API |
+| `APP_S3_ACCESS_KEY` / `APP_S3_SECRET_KEY` | `GK$(openssl rand -hex 16)` / `openssl rand -hex 32` | clave propia de la app; Garage la crea al arrancar |
+| `APP_S3_BUCKET` / `APP_S3_PRIVATE_BUCKET` | `portfolio` / `portfolio-private` | público (imágenes, 5 GB) y privado (CV) |
+| `APP_S3_PUBLIC_ENDPOINT` | `https://s3.pepe1603.dev` | host con el que se firman las URLs del CV |
+| `APP_STORAGE_PUBLIC_URL` | `https://files.pepe1603.dev` | imágenes servidas por el endpoint web de Garage. **Cambiarla obliga a migrar las URLs ya guardadas** en la BD |
+| `GARAGE_RPC_SECRET` / `GARAGE_ADMIN_TOKEN` | `openssl rand -hex 32` / `openssl rand -base64 32` | internos de Garage |
+| `SITE_DOMAIN` / `NUXT_IMAGE_DOMAINS` | `pepe1603.dev` / `files.pepe1603.dev` | Caddy y @nuxt/image |
 
 Notas:
 - **Nunca** usar los secrets de `.env` local en producción.
@@ -131,3 +134,45 @@ Checklist de seguridad visible en la respuesta del login:
 - **Monitor**: `/actuator/health` (incluye `db`, `redis`, `mail`).
 - **Rotación de JWT**: cambiar `APP_JWT_SECRET`/`APP_JWT_REFRESH_SECRET` invalida todos los
   refresh (session de todos fuera); programarlo en horario de bajo tráfico.
+
+## 7. Docker en el VPS: Garage, recursos, swap y backups
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+./scripts/garage-init.sh          # solo la 1.ª vez: bucket privado, cuotas, web pública
+docker compose restart api        # si la API arrancó antes que el init
+```
+
+**Subdominios (Caddy, `docker/Caddyfile`)**: DNS `A` de `api.`, `files.` y `s3.` al VPS.
+
+| Host | Destino | Qué expone |
+|---|---|---|
+| `<dominio>` | `web:3000` | el front |
+| `api.<dominio>` | `api:8080` | lo público; `/admin/**`, `/actuator/**` y Swagger dan 404 desde fuera |
+| `files.<dominio>` | `garage:3902` (endpoint web) | lectura anónima del bucket **público** |
+| `s3.<dominio>` | `garage:3900` (API S3) | solo GET/HEAD firmados: las URLs del CV |
+
+El puerto 3903 (admin de Garage) no se publica nunca. La API S3 (3900) no acepta lecturas
+anónimas: las imágenes públicas van por el endpoint web (3902), no por el 3900.
+
+**Recursos**: Postgres 512 MB / 1 CPU, Redis 128 MB (`maxmemory 96mb`), Garage 256 MB,
+Caddy 128 MB. La API (JVM al 75 % de su límite) y la web no llevan techo todavía.
+
+**Swap recomendado** (VPS de 2–4 GB): 2 GB y swappiness baja, para que solo actúe en picos.
+
+```bash
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl --system
+```
+
+**Backups** (`scripts/backup.sh`, como root): `pg_dump` + `garage meta snapshot` + tar de
+`garage/meta` y `garage/data` en `/var/backups/portfolio`, 14 días de retención.
+
+```cron
+0 3 * * * /opt/pepedev-portfolio/scripts/backup.sh >> /var/log/portfolio-backup.log 2>&1
+```
+
+Para restaurar Garage, usar el snapshot de `garage/meta/snapshots/` (la copia en caliente del
+LMDB no es fiable). Copiar los backups fuera del VPS (p. ej. a Terramount).
