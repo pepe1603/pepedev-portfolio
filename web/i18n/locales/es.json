@@ -216,7 +216,9 @@
       "forgot": "¿Olvidaste tu contraseña?",
       "signedIn": "Sesión iniciada como {email}",
       "failed": "No se pudo iniciar sesión",
-      "invalid": "Credenciales inválidas"
+      "invalid": "Credenciales inválidas",
+      "attemptsLeft": "Credenciales inválidas. Te queda {n} intento antes del bloqueo temporal. | Credenciales inválidas. Te quedan {n} intentos antes del bloqueo temporal.",
+      "locked": "Credenciales inválidas. Has agotado los intentos: el acceso queda bloqueado temporalmente."
     },
     "verify": {
       "seoTitle": "Verificación — pepedev",
@@ -267,6 +269,11 @@
       "request": "Solicitar un enlace",
       "invalidToken": "El enlace no es válido o ha caducado. Solicita uno nuevo."
     },
-    "tooMany": "Demasiados intentos. Inténtalo de nuevo en {seconds} s."
+    "tooMany": "Demasiados intentos: el acceso está bloqueado temporalmente. Inténtalo de nuevo en {wait}.",
+    "unavailable": "El servicio no está disponible ahora mismo. Inténtalo de nuevo en unos segundos.",
+    "wait": {
+      "min": "{n} min",
+      "sec": "{n} s"
+    }
   }
 }

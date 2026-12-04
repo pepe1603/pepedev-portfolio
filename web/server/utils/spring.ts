@@ -19,6 +19,7 @@ export interface ApiProblem {
   detail?: string
   instance?: string
   errors?: Array<{ field: string | null, message: string }>
+  remainingAttempts?: number
 }
 
 /** Respuesta de login/refresh/verify de Spring. */

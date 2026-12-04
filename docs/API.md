@@ -79,6 +79,7 @@ Códigos de error más comunes por familia:
 | `413` | fichero mayor que el límite (5/10 MB negocio, 15/20 MB contenedor) — título RFC 9110 `Content Too Large` |
 | `415` | tipo de fichero no permitido |
 | `429` | rate limit de login, reset, contacto o reenvío de OTP (con `Retry-After`) |
+| `503` | Redis (rate limits, OTP, blacklist) no responde en 2 s: se falla cerrado, con `Retry-After: 5` |
 
 ## Rate limiting
 
@@ -107,7 +108,9 @@ Público. Body: `{ "email": "...", "password": "..." }` (ambos obligatorios).
 - `202` → `{ "challengeId": "<uuid>" }` cuando el OTP está activo para el usuario
   (feature flag `APP_AUTH_OTP_ENABLED=true` **y** `users.otp_enabled`): no se emiten tokens
   todavía, hay que llamar a `/auth/login/verify`.
-- `400` validación (con `errors[]`). `401` credenciales inválidas. `429` rate limit + `Retry-After`.
+- `400` validación (con `errors[]`). `401` credenciales inválidas, con `remainingAttempts`
+  (intentos que quedan antes del bloqueo; el menor entre el límite por IP y por email).
+  `429` rate limit con `Retry-After` = segundos reales que faltan para que caduque el bloqueo.
 - Aviso por correo de **acceso nuevo** (opt-in, `APP_MAIL_SECURITY_LOGIN`): solo cuando la IP o el
   `User-Agent` no se habían usado antes en ninguna sesión del usuario, y no en cada login. No
   cambia la respuesta ni puede tumbarla: es best-effort.

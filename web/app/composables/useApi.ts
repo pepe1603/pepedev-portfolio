@@ -32,6 +32,8 @@ export interface ProblemDetail {
   errors?: Array<{ field: string | null, message: string }>
   /** Solo en 429: segundos del header Retry-After, si el servidor lo manda. */
   retryAfter?: number
+  /** Solo en el 401 del login: intentos que quedan antes del bloqueo temporal. */
+  remainingAttempts?: number
 }
 
 /**

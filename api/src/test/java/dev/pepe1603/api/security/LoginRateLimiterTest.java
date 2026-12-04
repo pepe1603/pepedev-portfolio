@@ -72,6 +72,31 @@ class LoginRateLimiterTest {
     }
 
     @Test
+    void recordFailureDevuelveLosIntentosQueQuedan() {
+        given(ops.increment("rl:login:ip:1.2.3.4")).willReturn(2L);
+        given(ops.increment("rl:login:email:a@b.es")).willReturn(2L);
+
+        assertThat(limiter.recordFailure("1.2.3.4", "a@b.es")).isEqualTo(3L);
+    }
+
+    @Test
+    void recordFailureNoBajaDeCeroAlSuperarElMaximo() {
+        given(ops.increment("rl:login:ip:1.2.3.4")).willReturn(7L);
+        given(ops.increment("rl:login:email:a@b.es")).willReturn(1L);
+
+        assertThat(limiter.recordFailure("1.2.3.4", "a@b.es")).isZero();
+    }
+
+    @Test
+    void retryAfterUsaElTtlRealDelContadorBloqueante() {
+        given(ops.get("rl:login:ip:1.2.3.4")).willReturn("5");
+        given(redis.getExpire("rl:login:ip:1.2.3.4", TimeUnit.SECONDS)).willReturn(120L);
+
+        assertThat(limiter.retryAfterSeconds("1.2.3.4", "a@b.es")).isEqualTo(120L);
+        assertThat(limiter.retryAfterSeconds("9.9.9.9", "a@b.es")).isZero();
+    }
+
+    @Test
     void onSuccessBorraContadoresDeIpYEmail() {
         limiter.onSuccess("1.2.3.4", "a@b.es");
 

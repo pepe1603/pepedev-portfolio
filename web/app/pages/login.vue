@@ -12,6 +12,7 @@ import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
 const { t } = useI18n()
+const waitLabel = useWaitLabel()
 const localePath = useLocalePath()
 useSeoMeta({ title: t('auth.login.seoTitle'), robots: 'noindex' })
 
@@ -74,11 +75,20 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   } catch (error) {
     const problem = (error as ApiError).problem
     // El detail de Spring viene en español: se traduce por código de estado.
-    formError.value = problem?.status === 401
-      ? t('auth.login.invalid')
-      : problem?.status === 429 && problem.retryAfter
-        ? t('auth.tooMany', { seconds: problem.retryAfter })
-        : t('auth.login.failed')
+    const left = problem?.remainingAttempts
+    if (problem?.status === 401) {
+      formError.value = left === undefined
+        ? t('auth.login.invalid')
+        : left > 0
+          ? t('auth.login.attemptsLeft', { n: left }, left)
+          : t('auth.login.locked')
+    } else if (problem?.status === 429 && problem.retryAfter) {
+      formError.value = t('auth.tooMany', { wait: waitLabel(problem.retryAfter) })
+    } else if (problem?.status === 503) {
+      formError.value = t('auth.unavailable')
+    } else {
+      formError.value = t('auth.login.failed')
+    }
   }
 }
 </script>

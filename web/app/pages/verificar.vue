@@ -13,6 +13,7 @@ import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
 const { t } = useI18n()
+const waitLabel = useWaitLabel()
 const localePath = useLocalePath()
 useSeoMeta({ title: t('auth.verify.seoTitle'), robots: 'noindex' })
 
@@ -63,8 +64,10 @@ async function verify() {
   } catch (err) {
     const problem = (err as ApiError).problem
     error.value = problem?.status === 429 && problem.retryAfter
-      ? t('auth.tooMany', { seconds: problem.retryAfter })
-      : t('auth.verify.wrong')
+      ? t('auth.tooMany', { wait: waitLabel(problem.retryAfter) })
+      : problem?.status === 503
+        ? t('auth.unavailable')
+        : t('auth.verify.wrong')
     // El código se consume en cada intento: se limpia para el siguiente.
     code.value = []
   } finally {

@@ -26,6 +26,7 @@ import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.OtpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
+import dev.pepe1603.api.exception.LoginFailedException;
 import dev.pepe1603.api.exception.LoginRateLimitedException;
 import dev.pepe1603.api.exception.OtpResendTooSoonException;
 import dev.pepe1603.api.security.LoginRateLimiter;
@@ -134,7 +135,8 @@ public class AuthController {
             HttpServletRequest servletRequest, HttpServletResponse response) {
         String ip = servletRequest.getRemoteAddr();
         if (loginRateLimiter.isBlocked(ip, request.email())) {
-            throw new LoginRateLimitedException(rateLimitProperties.getWindowSeconds());
+            long wait = loginRateLimiter.retryAfterSeconds(ip, request.email());
+            throw new LoginRateLimitedException(wait > 0 ? wait : rateLimitProperties.getWindowSeconds());
         }
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -149,8 +151,8 @@ public class AuthController {
             return issueSessionAndTokens(user, ip, servletRequest.getHeader(HttpHeaders.USER_AGENT),
                     servletRequest.getLocale(), response);
         } catch (BadCredentialsException e) {
-            loginRateLimiter.recordFailure(ip, request.email());
-            throw e;
+            long remaining = loginRateLimiter.recordFailure(ip, request.email());
+            throw new LoginFailedException(e.getMessage(), remaining, e);
         }
     }
 

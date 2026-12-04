@@ -216,7 +216,9 @@
       "forgot": "Forgot your password?",
       "signedIn": "Signed in as {email}",
       "failed": "Could not sign in",
-      "invalid": "Invalid credentials"
+      "invalid": "Invalid credentials",
+      "attemptsLeft": "Invalid credentials. You have {n} attempt left before a temporary lockout. | Invalid credentials. You have {n} attempts left before a temporary lockout.",
+      "locked": "Invalid credentials. You have used all your attempts: sign-in is temporarily locked."
     },
     "verify": {
       "seoTitle": "Verification — pepedev",
@@ -267,6 +269,11 @@
       "request": "Request a link",
       "invalidToken": "The link is invalid or has expired. Request a new one."
     },
-    "tooMany": "Too many attempts. Try again in {seconds} s."
+    "tooMany": "Too many attempts: sign-in is temporarily locked. Try again in {wait}.",
+    "unavailable": "The service is unavailable right now. Try again in a few seconds.",
+    "wait": {
+      "min": "{n} min",
+      "sec": "{n} s"
+    }
   }
 }

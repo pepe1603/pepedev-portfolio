@@ -36,6 +36,10 @@ spring:
       host: ${SPRING_DATA_REDIS_HOST}
       port: ${SPRING_DATA_REDIS_PORT:6379}
       password: ${SPRING_DATA_REDIS_PASSWORD:}
+      # Sin esto Lettuce espera 1 minuto: con un túnel o un Redis colgado el login
+      # se quedaba bloqueado. A los 2 s se corta y la API responde 503 (ver ApiExceptionHandler).
+      timeout: 2s
+      connect-timeout: 2s
   servlet:
     multipart:
       max-file-size: 15MB
