@@ -11,7 +11,7 @@
 // Estado compartido con AppCommandPalette y el atajo ⌘K / Ctrl+K.
 const isCommandPaletteOpen = useCommandPalette()
 const lang = useLang()
-const { t, setLocale } = useI18n()
+const { t, locale, locales, setLocale } = useI18n()
 const localePath = useLocalePath()
 
 // Estado del menú móvil de UHeader, para cerrarlo al navegar a un hash.
@@ -23,11 +23,16 @@ const navLinks = computed(() => [
   { label: t('nav.contact'), to: localePath('/#contacto') }
 ])
 
-// Alterna entre ES y EN. El botón muestra el idioma activo.
-const nextLang = computed(() => (lang.value === 'es' ? 'en' : 'es'))
-function toggleLang() {
-  setLocale(nextLang.value)
-}
+// Idiomas disponibles (los de nuxt.config). El activo lleva check en el menú de
+// escritorio y variante sólida en el menú móvil.
+const localeItems = computed(() =>
+  locales.value.map(l => ({
+    label: l.name ?? l.code,
+    type: 'checkbox' as const,
+    checked: l.code === locale.value,
+    onSelect: () => setLocale(l.code)
+  }))
+)
 
 // Atajo oculto al panel: Ctrl+Shift+U / ⌘+Shift+U. La web pública no tiene
 // ningún enlace visible hacia /admin; esta es la vía de acceso. Solo se
@@ -95,6 +100,22 @@ useAdminShortcut()
             class="justify-start"
             @click="isMenuOpen = false"
           />
+
+          <!-- Idioma (móvil): a mano en el menú de la cabecera. -->
+          <USeparator class="my-2" />
+          <div class="flex gap-2">
+            <UButton
+              v-for="l in locales"
+              :key="l.code"
+              :label="l.name ?? l.code"
+              icon="i-lucide-globe"
+              color="neutral"
+              :variant="l.code === locale ? 'soft' : 'ghost'"
+              :trailing-icon="l.code === locale ? 'i-lucide-check' : undefined"
+              class="flex-1 justify-center"
+              @click="setLocale(l.code); isMenuOpen = false"
+            />
+          </div>
         </div>
       </template>
     </UHeader>
@@ -115,16 +136,19 @@ useAdminShortcut()
       </template>
 
       <template #right>
-        <!-- Idioma: un solo botón que muestra el idioma activo y alterna. -->
-        <UButton
-          icon="i-lucide-languages"
-          :label="lang.toUpperCase()"
-          size="xs"
-          color="neutral"
-          variant="soft"
-          :aria-label="t('nav.language', { current: lang.toUpperCase(), next: nextLang.toUpperCase() })"
-          @click="toggleLang"
-        />
+        <!-- Idioma (escritorio): globo que despliega los idiomas; en móvil va en el menú de la cabecera. -->
+        <UDropdownMenu
+          class="hidden lg:inline-flex"
+          :items="localeItems"
+          :content="{ side: 'top', align: 'end' }"
+        >
+          <UButton
+            icon="i-lucide-globe"
+            color="neutral"
+            variant="ghost"
+            :aria-label="t('nav.language', { current: lang.toUpperCase() })"
+          />
+        </UDropdownMenu>
       </template>
     </UFooter>
   </div>

@@ -8,7 +8,7 @@
     "certificates": "Certificates",
     "contact": "Contact",
     "search": "Search",
-    "language": "Language: {current}. Switch to {next}"
+    "language": "Language: {current}"
   },
   "common": {
     "all": "All",

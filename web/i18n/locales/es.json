@@ -8,7 +8,7 @@
     "certificates": "Certificados",
     "contact": "Contacto",
     "search": "Buscar",
-    "language": "Idioma: {current}. Cambiar a {next}"
+    "language": "Idioma: {current}"
   },
   "common": {
     "all": "Todos",
