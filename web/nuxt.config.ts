@@ -27,7 +27,24 @@ export default defineNuxtConfig({
     defaultLocale: 'es',
     strategy: 'prefix_except_default',
     baseUrl: process.env.NUXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
-    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'root' }
+    // El panel no se traduce: sin ruta /en/admin y fuera de la detección de idioma.
+    customRoutes: 'config',
+    pages: {
+      'admin/ajustes/index': false,
+      'admin/certificados/[id]': false,
+      'admin/certificados/index': false,
+      'admin/certificados/nuevo': false,
+      'admin/index': false,
+      'admin/medios/index': false,
+      'admin/mensajes/index': false,
+      'admin/perfil/index': false,
+      'admin/proyectos/[id]': false,
+      'admin/proyectos/index': false,
+      'admin/proyectos/nuevo': false,
+      'admin/tecnologias/iconos/index': false,
+      'admin/tecnologias/index': false
+    },
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'no prefix', alwaysRedirect: true }
   },
 
   // Sin pathPrefix, una seccion en components/sections/HeroSection.vue se
