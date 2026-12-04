@@ -10,6 +10,11 @@
 //
 // clearError borra el estado del error y navega; sin el redirect, el
 // usuario quedaría en la página de error aunque pulse el botón.
+//
+// El statusMessage de Nuxt/Nitro es técnico y a veces incluye la ruta
+// ("Page not found: /foo"), así que al visitante se le da un texto propio
+// según el código y el mensaje crudo solo sale en desarrollo. En 5xx se ofrece
+// reintentar (recarga la misma URL), que en 404 no tendría sentido.
 // ======================================================================
 import type { NuxtError } from '#app'
 
@@ -18,7 +23,10 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 
 // 404 = recurso o ruta inexistente; el resto se trata como fallo general.
-const title = computed(() => (props.error.statusCode === 404 ? t('error.notFound') : t('error.generic')))
+const is404 = computed(() => props.error.statusCode === 404)
+const title = computed(() => (is404.value ? t('error.notFound') : t('error.generic')))
+const description = computed(() => (is404.value ? t('error.notFoundText') : t('error.genericText')))
+const icon = computed(() => (is404.value ? 'i-lucide-compass' : 'i-lucide-triangle-alert'))
 
 // import.meta.dev no puede ir en el template (expresión de Vue, no JS
 // puro): se resuelve aquí una vez.
@@ -29,16 +37,32 @@ const isDev = import.meta.dev
 // momento no hay layout ni head global que lo aporte.
 // htmlAttrs.lang se repite aquí: el que pone app.vue no existe mientras se pinta el error.
 const lang = useLang()
-useHead({ title: () => `${title.value} — pepedev`, htmlAttrs: { lang } })
+useHead({
+  title: () => `${title.value} — pepedev`,
+  htmlAttrs: { lang },
+  meta: [{ name: 'robots', content: 'noindex' }]
+})
 
 function backHome() {
   clearError({ redirect: localePath('/') })
+}
+
+function retry() {
+  reloadNuxtApp()
 }
 </script>
 
 <template>
   <UApp>
     <UContainer class="flex min-h-svh flex-col items-center justify-center gap-4 text-center">
+      <div class="bg-primary/10 flex size-16 items-center justify-center rounded-full">
+        <UIcon
+          :name="icon"
+          class="text-primary size-8"
+          aria-hidden="true"
+        />
+      </div>
+
       <p class="text-highlighted text-7xl font-bold">
         {{ error.statusCode }}
       </p>
@@ -47,18 +71,32 @@ function backHome() {
         {{ title }}
       </h1>
 
+      <p class="text-muted max-w-md">
+        {{ description }}
+      </p>
+
       <p
-        v-if="error.statusMessage"
-        class="text-muted"
+        v-if="isDev && error.statusMessage"
+        class="text-dimmed text-xs"
       >
         {{ error.statusMessage }}
       </p>
 
-      <UButton
-        :label="t('error.backHome')"
-        icon="i-lucide-house"
-        @click="backHome"
-      />
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <UButton
+          :label="t('error.backHome')"
+          icon="i-lucide-house"
+          @click="backHome"
+        />
+        <UButton
+          v-if="!is404"
+          :label="t('error.retry')"
+          icon="i-lucide-refresh-cw"
+          color="neutral"
+          variant="subtle"
+          @click="retry"
+        />
+      </div>
 
       <!-- El stack solo en dev: en producción es ruido y no debe salir. -->
       <pre

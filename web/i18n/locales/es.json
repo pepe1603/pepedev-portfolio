@@ -165,7 +165,10 @@
   "error": {
     "notFound": "Página no encontrada",
     "generic": "Algo ha fallado",
-    "backHome": "Volver al inicio"
+    "backHome": "Volver al inicio",
+    "notFoundText": "La página que buscas no existe o ha cambiado de dirección.",
+    "genericText": "No hemos podido completar la petición. Inténtalo de nuevo en unos segundos.",
+    "retry": "Reintentar"
   },
   "forbidden": {
     "seoTitle": "Sin permisos — pepedev",
