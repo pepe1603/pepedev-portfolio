@@ -7,8 +7,8 @@
 //   1. Segundo factor (OTP): interruptor que lee GET /admin/otp y escribe
 //      PATCH /admin/otp. El GET se añadió a la API justo para esto: antes
 //      la preferencia solo se podía escribir. OJO: es la preferencia del
-//      usuario, no el feature flag APP_AUTH_OTP_ENABLED; si el flag está
-//      apagado, activar aquí no cambia el login (por eso se avisa).
+//      usuario. `available` (flag global + remitente de correo) viene en el
+//      mismo GET: si es false no se puede activar; desactivar pide la contraseña.
 //
 //   2. Sesiones: GET /api/auth/sessions lista las activas y se puede
 //      revocar una, revocar todas menos la actual, o cerrar todas (que
@@ -52,7 +52,7 @@ const {
   refresh: refreshOtp
 } = await useAsyncData(
   'admin-otp',
-  () => api.get<{ enabled: boolean }>('/otp'),
+  () => api.get<{ enabled: boolean, available: boolean }>('/otp'),
   { server: false }
 )
 
@@ -72,13 +72,29 @@ const otpLoadErrorMessage = computed(
   () => otpLoadError.value?.problem.detail ?? otpLoadError.value?.message ?? 'No se pudo conectar con el servidor'
 )
 
-async function toggleOtp(next: boolean) {
-  // El switch ya cambió en pantalla; se guarda el anterior para revertir.
+// El servidor solo permite activarlo si puede enviar códigos (flag + remitente).
+// Apagarlo siempre se permite, para no dejar un switch atascado en "on".
+const otpAvailable = computed(() => otp.value?.available ?? false)
+
+const otpPasswordOpen = ref(false)
+const otpPassword = ref('')
+
+// Activar guarda directo; desactivar pide antes la contraseña (el servidor la exige).
+function toggleOtp(next: boolean) {
+  if (next) {
+    return saveOtp(true)
+  }
+  otpPassword.value = ''
+  otpPasswordOpen.value = true
+}
+
+async function saveOtp(next: boolean, currentPassword?: string) {
   const previous = !next
   otpSaving.value = true
   try {
-    await api.patch('/otp', { enabled: next })
+    await api.patch('/otp', { enabled: next, currentPassword })
     otpEnabled.value = next
+    otpPasswordOpen.value = false
     notify(next ? 'Segundo factor activado' : 'Segundo factor desactivado', 'success')
   } catch (error) {
     otpEnabled.value = previous
@@ -295,7 +311,7 @@ async function sendResetEmail() {
               <USwitch
                 :model-value="otpEnabled"
                 :loading="otpSaving"
-                :disabled="otpSaving"
+                :disabled="otpSaving || (!otpAvailable && !otpEnabled)"
                 aria-label="Activar segundo factor por email"
                 @update:model-value="toggleOtp"
               />
@@ -303,9 +319,9 @@ async function sendResetEmail() {
 
             <template #footer>
               <p class="text-muted text-xs">
-                Es tu preferencia de cuenta. Si el servidor tiene el segundo factor desactivado globalmente, activarlo
-                aquí no cambiará el inicio de sesión; el cambio sí queda guardado y se aplicará cuando el servidor lo
-                permita.
+                {{ otpAvailable
+                  ? 'Es tu preferencia de cuenta. Para desactivarlo se te pedirá tu contraseña.'
+                  : 'El servidor no puede enviar códigos ahora (segundo factor desactivado o sin remitente de correo), por eso no se puede activar.' }}
               </p>
             </template>
           </UCard>
@@ -559,6 +575,45 @@ async function sendResetEmail() {
           </UCard>
         </section>
       </div>
+
+      <!-- ================= MODAL: confirmar contraseña para desactivar el OTP ================= -->
+      <UModal
+        v-model:open="otpPasswordOpen"
+        title="Desactivar segundo factor"
+        :dismissible="!otpSaving"
+        :close="!otpSaving"
+      >
+        <template #body>
+          <UFormField label="Contraseña actual">
+            <UInput
+              v-model="otpPassword"
+              type="password"
+              autocomplete="current-password"
+              class="w-full"
+              @keydown.enter="otpPassword && saveOtp(false, otpPassword)"
+            />
+          </UFormField>
+        </template>
+
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              label="Cancelar"
+              color="neutral"
+              variant="soft"
+              :disabled="otpSaving"
+              @click="otpPasswordOpen = false"
+            />
+            <UButton
+              label="Desactivar"
+              color="error"
+              :loading="otpSaving"
+              :disabled="!otpPassword"
+              @click="saveOtp(false, otpPassword)"
+            />
+          </div>
+        </template>
+      </UModal>
 
       <!-- ================= MODAL: revocar una sesión ================= -->
       <UModal

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -34,6 +35,7 @@ import dev.pepe1603.api.security.RateLimitProperties;
 import dev.pepe1603.api.security.ResetRateLimiter;
 import dev.pepe1603.api.security.TokenBlacklist;
 import dev.pepe1603.api.service.AuditService;
+import dev.pepe1603.api.service.MailService;
 import dev.pepe1603.api.service.OtpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
@@ -56,6 +58,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(controllers = {AuthController.class, AdminOtpController.class})
 @AutoConfigureMockMvc(addFilters = false)
@@ -98,6 +101,26 @@ class AuthOtpLoginTest {
     private AccessTokenReader accessTokenReader;
     @MockitoBean
     private SecurityNotificationService securityNotificationService;
+    @MockitoBean
+    private MailService mailService;
+
+    private User stubAdminToken(User user) {
+        Claims claims = org.mockito.Mockito.mock(Claims.class);
+        given(claims.getSubject()).willReturn("admin@pepe.dev");
+        given(accessTokenReader.read(any())).willReturn(Optional.of(claims));
+        given(userRepository.findByEmail("admin@pepe.dev")).willReturn(Optional.of(user));
+        return user;
+    }
+
+    private void stubOtpAvailable(boolean flag, boolean mail) {
+        given(otpProperties.isEnabled()).willReturn(flag);
+        given(mailService.canSend()).willReturn(mail);
+    }
+
+    private ResultActions patchOtp(String body) throws Exception {
+        return mockMvc.perform(patch("/admin/otp").header("Authorization", "Bearer access-token")
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
 
     private User admin(boolean otpEnabled) {
         User user = new User();
@@ -201,6 +224,7 @@ class AuthOtpLoginTest {
 
     @Test
     void patchAdminOtpActivaElSegundoFactorYAudita() throws Exception {
+        stubOtpAvailable(true, true);
         User user = admin(false);
         Claims claims = org.mockito.Mockito.mock(Claims.class);
         given(claims.getSubject()).willReturn("admin@pepe.dev");
@@ -221,6 +245,8 @@ class AuthOtpLoginTest {
     @Test
     void patchAdminOtpDesactivaElSegundoFactor() throws Exception {
         User user = admin(true);
+        user.setPasswordHash("hash");
+        given(passwordEncoder.matches("secreto", "hash")).willReturn(true);
         Claims claims = org.mockito.Mockito.mock(Claims.class);
         given(claims.getSubject()).willReturn("admin@pepe.dev");
         given(accessTokenReader.read(any())).willReturn(Optional.of(claims));
@@ -229,10 +255,46 @@ class AuthOtpLoginTest {
         mockMvc.perform(patch("/admin/otp")
                         .header("Authorization", "Bearer access-token")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"enabled\":false}"))
+                        .content("{\"enabled\":false,\"currentPassword\":\"secreto\"}"))
                 .andExpect(status().isNoContent());
 
         assertThat(user.getOtpEnabled()).isFalse();
+    }
+
+    @Test
+    void patchAdminOtpActivarSinCorreoODeFlagApagadoDevuelve409YNoGuarda() throws Exception {
+        User user = stubAdminToken(admin(false));
+        stubOtpAvailable(true, false);
+        patchOtp("{\"enabled\":true}").andExpect(status().isConflict());
+        stubOtpAvailable(false, true);
+        patchOtp("{\"enabled\":true}").andExpect(status().isConflict());
+
+        assertThat(user.getOtpEnabled()).isFalse();
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void patchAdminOtpDesactivarSinPasswordOConPasswordErroneaDevuelve401YNoGuarda() throws Exception {
+        User user = stubAdminToken(admin(true));
+        user.setPasswordHash("hash");
+        given(passwordEncoder.matches("mala", "hash")).willReturn(false);
+
+        patchOtp("{\"enabled\":false}").andExpect(status().isUnauthorized());
+        patchOtp("{\"enabled\":false,\"currentPassword\":\"mala\"}").andExpect(status().isUnauthorized());
+
+        assertThat(user.getOtpEnabled()).isTrue();
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void getAdminOtpIndicaPreferenciaYDisponibilidad() throws Exception {
+        stubAdminToken(admin(true));
+        stubOtpAvailable(true, false);
+
+        mockMvc.perform(get("/admin/otp").header("Authorization", "Bearer access-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.available").value(false));
     }
 
     @Test

@@ -327,11 +327,15 @@ sobre disco desde que el almacenamiento es S3.
 - La forma de la URL es contrato: es la que está guardada en `avatarUrl`, `cvUrlEs/En`,
   `thumbnailUrl`, `gallery[].url` e `imageUrl`. Cambiarla obliga a migrar esas filas.
 
-### OTP (`PATCH /admin/otp`)
-- Body `{ "enabled": true | false }` → `204`. Activa/desactiva el segundo factor por email del
-  propio admin (columna `users.otp_enabled`). Solo surte efecto con el feature flag global
-  `APP_AUTH_OTP_ENABLED=true`; con el flag apagado el login sigue siendo de un solo paso.
-  `400` si falta `enabled`. Auditoría: `UPDATE` / `USER` con detalle `otp-enabled:<valor>`.
+### OTP (`GET` / `PATCH /admin/otp`)
+- `GET` → `{ "enabled": bool, "available": bool }`: `enabled` es la preferencia del admin
+  (`users.otp_enabled`); `available` es `APP_AUTH_OTP_ENABLED=true` **y** remitente de correo
+  configurado (`APP_CONTACT_FROM_EMAIL`), es decir, si el servidor puede enviar códigos.
+- `PATCH` body `{ "enabled": bool, "currentPassword": "..." }` → `204`. Auditoría: `UPDATE` / `USER`
+  con detalle `otp-enabled:<valor>`.
+  - Activar: `409` si `available` es false (evita dejar al admin fuera sin recibir códigos).
+  - Desactivar estando activo: exige `currentPassword`; `401` si falta o es incorrecta.
+  - `400` si falta `enabled`.
 
 ## Hardening por entorno
 
