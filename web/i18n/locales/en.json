@@ -172,7 +172,9 @@
     "title": "Access denied",
     "text": "Your account doesn't have admin permissions to view this section.",
     "signedInAs": "You are signed in as",
-    "toPortfolio": "Go to portfolio"
+    "toPortfolio": "Go to portfolio",
+    "hint": "If you need access, sign in with the admin account.",
+    "switchAccount": "Sign in with another account"
   },
   "session": {
     "title": "Your session has expired",

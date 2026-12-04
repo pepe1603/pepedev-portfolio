@@ -172,7 +172,9 @@
     "title": "Acceso denegado",
     "text": "Tu cuenta no tiene permisos de administración para ver esta sección.",
     "signedInAs": "Has iniciado sesión como",
-    "toPortfolio": "Ir al portfolio"
+    "toPortfolio": "Ir al portfolio",
+    "hint": "Si necesitas acceso, entra con la cuenta de administrador.",
+    "switchAccount": "Entrar con otra cuenta"
   },
   "session": {
     "title": "Tu sesión ha expirado",
