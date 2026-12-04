@@ -82,7 +82,7 @@
     "name": "Name",
     "namePh": "Your name",
     "email": "Email",
-    "emailPh": "you@email.com",
+    "emailPh": "you{'@'}email.com",
     "subject": "Subject",
     "subjectPh": "What would you like to talk about?",
     "message": "Message",

@@ -82,7 +82,7 @@
     "name": "Nombre",
     "namePh": "Tu nombre",
     "email": "Correo electrónico",
-    "emailPh": "tu@correo.com",
+    "emailPh": "tu{'@'}correo.com",
     "subject": "Asunto",
     "subjectPh": "¿Sobre qué quieres hablar?",
     "message": "Mensaje",
