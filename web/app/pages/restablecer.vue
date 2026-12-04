@@ -69,33 +69,50 @@ const schema = z.object({
 type Schema = z.output<typeof schema>
 
 const formError = ref('')
+// 401: el token ya se usó o caducó; reintentar con él no sirve, hay que pedir otro enlace.
+const tokenInvalid = ref(false)
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   formError.value = ''
+  tokenInvalid.value = false
 
   try {
     await auth.confirmPasswordReset(event.data.email, token.value, event.data.password)
     notify(t('auth.reset.done'))
     await navigateTo(localePath('/login'))
   } catch (error) {
-    formError.value = (error as ApiError).problem?.status === 401
+    const status = (error as ApiError).problem?.status
+    tokenInvalid.value = status === 401
+    formError.value = status === 401
       ? t('auth.reset.invalidToken')
-      : t('auth.reset.failed')
+      : status === 503
+        ? t('auth.unavailable')
+        : t('auth.reset.failed')
   }
 }
 </script>
 
 <template>
   <UPageCard class="w-full max-w-md">
-    <UAlert
+    <div
       v-if="!token"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-link-2-off"
-      :title="t('auth.reset.invalidTitle')"
-      :description="t('auth.reset.invalidText')"
-      role="alert"
-    />
+      class="flex flex-col gap-4"
+    >
+      <UAlert
+        color="error"
+        variant="subtle"
+        icon="i-lucide-link-2-off"
+        :title="t('auth.reset.invalidTitle')"
+        :description="t('auth.reset.invalidText')"
+        role="alert"
+      />
+      <UButton
+        :to="localePath('/recuperar')"
+        :label="t('auth.reset.request')"
+        icon="i-lucide-mail"
+        block
+      />
+    </div>
 
     <UAuthForm
       v-else
@@ -117,16 +134,32 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           :title="formError"
           role="alert"
         />
+        <UButton
+          v-if="tokenInvalid"
+          :to="localePath('/recuperar')"
+          :label="t('auth.reset.request')"
+          icon="i-lucide-mail"
+          color="neutral"
+          variant="subtle"
+          block
+        />
       </template>
     </UAuthForm>
 
     <template #footer>
-      <ULink
-        :to="localePath('/recuperar')"
-        class="text-primary font-medium"
-      >
-        {{ token ? t('auth.reset.requestOther') : t('auth.reset.request') }}
-      </ULink>
+      <div class="flex justify-center">
+        <ULink
+          :to="localePath('/login')"
+          class="text-primary inline-flex items-center gap-1.5 font-medium"
+        >
+          <UIcon
+            name="i-lucide-arrow-left"
+            class="size-4"
+            aria-hidden="true"
+          />
+          {{ t('auth.backToLogin') }}
+        </ULink>
+      </div>
     </template>
   </UPageCard>
 </template>

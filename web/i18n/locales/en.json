@@ -273,7 +273,6 @@
       "errMatch": "Passwords don't match",
       "done": "Password updated. Sign in with the new one.",
       "failed": "Could not update the password",
-      "requestOther": "Request another link",
       "request": "Request a link",
       "invalidToken": "The link is invalid or has expired. Request a new one."
     },

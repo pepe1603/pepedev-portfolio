@@ -273,7 +273,6 @@
       "errMatch": "Las contraseñas no coinciden",
       "done": "Contraseña actualizada. Inicia sesión con la nueva.",
       "failed": "No se pudo actualizar la contraseña",
-      "requestOther": "Solicitar otro enlace",
       "request": "Solicitar un enlace",
       "invalidToken": "El enlace no es válido o ha caducado. Solicita uno nuevo."
     },
