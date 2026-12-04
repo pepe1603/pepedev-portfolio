@@ -241,7 +241,10 @@
       "wrong": "Wrong code",
       "retryIn": "You can request another code in {seconds} s.",
       "expired": "Verification expired. Please sign in again.",
-      "resendFailed": "Could not resend the code"
+      "resendFailed": "Could not resend the code",
+      "wrongLeft": "Wrong code. You have {n} attempt left. | Wrong code. You have {n} attempts left.",
+      "exhausted": "You have used all your attempts. Sign in again to get a new code.",
+      "restart": "Sign in again"
     },
     "recover": {
       "seoTitle": "Recover password — pepedev",

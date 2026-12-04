@@ -19,6 +19,9 @@ useSeoMeta({ title: t('auth.verify.seoTitle'), robots: 'noindex' })
 
 const OTP_LENGTH = 6
 const RESEND_COOLDOWN_SECONDS = 30
+// Refleja APP_AUTH_OTP_MAX_ATTEMPTS (5 por defecto). Solo es para avisar: el límite
+// real lo aplica Spring, que borra el challenge al agotarlo. Los reenvíos no lo reinician.
+const MAX_ATTEMPTS = 5
 
 const route = useRoute()
 const auth = useAuthApi()
@@ -33,6 +36,9 @@ const error = ref('')
 const loading = ref(false)
 const resending = ref(false)
 const cooldown = ref(0)
+const attempts = ref(0)
+// Challenge agotado o caducado: no hay nada que reintentar, solo volver a iniciar sesión.
+const locked = ref(false)
 let cooldownTimer: ReturnType<typeof setInterval> | undefined
 
 function startCooldown(seconds: number) {
@@ -47,6 +53,17 @@ function startCooldown(seconds: number) {
 }
 
 onBeforeUnmount(() => clearInterval(cooldownTimer))
+
+/** 401 = código incorrecto (o challenge ya muerto): cuenta el intento y avisa de los que quedan. */
+function wrongMessage() {
+  attempts.value += 1
+  const left = MAX_ATTEMPTS - attempts.value
+  if (left <= 0) {
+    locked.value = true
+    return t('auth.verify.exhausted')
+  }
+  return t('auth.verify.wrongLeft', { n: left }, left)
+}
 
 async function verify() {
   const value = code.value.join('')
@@ -67,7 +84,9 @@ async function verify() {
       ? t('auth.tooMany', { wait: waitLabel(problem.retryAfter) })
       : problem?.status === 503
         ? t('auth.unavailable')
-        : t('auth.verify.wrong')
+        : problem?.status === 401
+          ? wrongMessage()
+          : t('auth.verify.wrong')
     // El código se consume en cada intento: se limpia para el siguiente.
     code.value = []
   } finally {
@@ -92,7 +111,10 @@ async function resend() {
       startCooldown(problem.retryAfter)
       error.value = t('auth.verify.retryIn', { seconds: problem.retryAfter })
     } else if (problem?.status === 401) {
+      locked.value = true
       error.value = t('auth.verify.expired')
+    } else if (problem?.status === 503) {
+      error.value = t('auth.unavailable')
     } else {
       error.value = t('auth.verify.resendFailed')
     }
@@ -104,15 +126,25 @@ async function resend() {
 
 <template>
   <UPageCard class="w-full max-w-md">
-    <UAlert
+    <div
       v-if="!challengeId"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-link-2-off"
-      :title="t('auth.verify.invalidTitle')"
-      :description="t('auth.verify.invalidText')"
-      role="alert"
-    />
+      class="flex flex-col gap-4"
+    >
+      <UAlert
+        color="error"
+        variant="subtle"
+        icon="i-lucide-link-2-off"
+        :title="t('auth.verify.invalidTitle')"
+        :description="t('auth.verify.invalidText')"
+        role="alert"
+      />
+      <UButton
+        :to="localePath('/login')"
+        :label="t('auth.verify.restart')"
+        icon="i-lucide-log-in"
+        block
+      />
+    </div>
 
     <template v-else>
       <div class="space-y-2 text-center">
@@ -138,7 +170,16 @@ async function resend() {
         role="alert"
       />
 
+      <UButton
+        v-if="locked"
+        :to="localePath('/login')"
+        :label="t('auth.verify.restart')"
+        icon="i-lucide-log-in"
+        block
+      />
+
       <form
+        v-if="!locked"
         class="flex flex-col items-center gap-4"
         @submit.prevent="verify"
       >
@@ -162,7 +203,10 @@ async function resend() {
         />
       </form>
 
-      <p class="text-muted text-center text-sm">
+      <p
+        v-if="!locked"
+        class="text-muted text-center text-sm"
+      >
         {{ t('auth.verify.noCode') }}
         <UButton
           variant="link"
@@ -175,13 +219,24 @@ async function resend() {
       </p>
     </template>
 
-    <template #footer>
-      <ULink
-        :to="localePath('/login')"
-        class="text-primary font-medium"
-      >
-        {{ t('auth.backToLogin') }}
-      </ULink>
+    <!-- Sin challenge o con el challenge muerto ya hay un botón a /login: el enlace del pie sobraría. -->
+    <template
+      v-if="challengeId && !locked"
+      #footer
+    >
+      <div class="flex justify-center">
+        <ULink
+          :to="localePath('/login')"
+          class="text-primary inline-flex items-center gap-1.5 font-medium"
+        >
+          <UIcon
+            name="i-lucide-arrow-left"
+            class="size-4"
+            aria-hidden="true"
+          />
+          {{ t('auth.backToLogin') }}
+        </ULink>
+      </div>
     </template>
   </UPageCard>
 </template>

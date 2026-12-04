@@ -241,7 +241,10 @@
       "wrong": "Código incorrecto",
       "retryIn": "Podrás pedir otro código en {seconds} s.",
       "expired": "La verificación ha caducado. Vuelve a iniciar sesión.",
-      "resendFailed": "No se pudo reenviar el código"
+      "resendFailed": "No se pudo reenviar el código",
+      "wrongLeft": "Código incorrecto. Te queda {n} intento. | Código incorrecto. Te quedan {n} intentos.",
+      "exhausted": "Has agotado los intentos. Vuelve a iniciar sesión para recibir un código nuevo.",
+      "restart": "Volver a iniciar sesión"
     },
     "recover": {
       "seoTitle": "Recuperar contraseña — pepedev",
