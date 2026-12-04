@@ -78,7 +78,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     notify(t('auth.reset.done'))
     await navigateTo(localePath('/login'))
   } catch (error) {
-    formError.value = (error as ApiError).problem?.detail ?? t('auth.reset.failed')
+    formError.value = (error as ApiError).problem?.status === 401
+      ? t('auth.reset.invalidToken')
+      : t('auth.reset.failed')
   }
 }
 </script>

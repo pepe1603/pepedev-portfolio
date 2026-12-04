@@ -60,7 +60,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     // El 429 trae los segundos de espera en Retry-After, no en el body.
     formError.value = problem?.status === 429 && problem.retryAfter
       ? t('auth.recover.tooMany', { seconds: problem.retryAfter })
-      : problem?.detail ?? t('auth.recover.failed')
+      : t('auth.recover.failed')
   }
 }
 

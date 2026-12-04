@@ -62,7 +62,9 @@ async function verify() {
     await navigateTo(redirectTarget)
   } catch (err) {
     const problem = (err as ApiError).problem
-    error.value = problem?.detail ?? t('auth.verify.wrong')
+    error.value = problem?.status === 429 && problem.retryAfter
+      ? t('auth.tooMany', { seconds: problem.retryAfter })
+      : t('auth.verify.wrong')
     // El código se consume en cada intento: se limpia para el siguiente.
     code.value = []
   } finally {
@@ -89,7 +91,7 @@ async function resend() {
     } else if (problem?.status === 401) {
       error.value = t('auth.verify.expired')
     } else {
-      error.value = problem?.detail ?? t('auth.verify.resendFailed')
+      error.value = t('auth.verify.resendFailed')
     }
   } finally {
     resending.value = false

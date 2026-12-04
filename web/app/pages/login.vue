@@ -72,7 +72,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     await navigateTo(redirectTarget)
   } catch (error) {
-    formError.value = (error as ApiError).problem?.detail ?? t('auth.login.failed')
+    const problem = (error as ApiError).problem
+    // El detail de Spring viene en español: se traduce por código de estado.
+    formError.value = problem?.status === 401
+      ? t('auth.login.invalid')
+      : problem?.status === 429 && problem.retryAfter
+        ? t('auth.tooMany', { seconds: problem.retryAfter })
+        : t('auth.login.failed')
   }
 }
 </script>

@@ -215,7 +215,8 @@
       "submit": "Sign in",
       "forgot": "Forgot your password?",
       "signedIn": "Signed in as {email}",
-      "failed": "Could not sign in"
+      "failed": "Could not sign in",
+      "invalid": "Invalid credentials"
     },
     "verify": {
       "seoTitle": "Verification — pepedev",
@@ -263,7 +264,9 @@
       "done": "Password updated. Sign in with the new one.",
       "failed": "Could not update the password",
       "requestOther": "Request another link",
-      "request": "Request a link"
-    }
+      "request": "Request a link",
+      "invalidToken": "The link is invalid or has expired. Request a new one."
+    },
+    "tooMany": "Too many attempts. Try again in {seconds} s."
   }
 }

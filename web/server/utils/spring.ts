@@ -141,6 +141,15 @@ export function clientForwardedHeaders(event: NitroEvent): Record<string, string
     headers['x-forwarded-for'] = ip
   }
 
+  // Idioma del usuario: la cookie que fija i18n manda sobre la cabecera del
+  // navegador. Spring lo usa (getLocale) para el idioma de los correos OTP,
+  // reset y avisos. Sus mensajes de error son literales en español y NO se
+  // traducen por aquí: el front los resuelve por código de estado.
+  const lang = getCookie(event, 'i18n_lang') ?? getRequestHeader(event, 'accept-language')
+  if (lang) {
+    headers['accept-language'] = lang
+  }
+
   const proto = getRequestProtocol(event, { xForwardedProto: false })
   if (proto) {
     headers['x-forwarded-proto'] = proto
