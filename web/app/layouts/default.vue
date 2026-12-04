@@ -78,17 +78,6 @@ useAdminShortcut()
           @click="isCommandPaletteOpen = true"
         />
 
-        <!-- Idioma: un solo botón que muestra el idioma activo y alterna. -->
-        <UButton
-          icon="i-lucide-languages"
-          :label="lang.toUpperCase()"
-          size="xs"
-          color="neutral"
-          variant="soft"
-          :aria-label="t('nav.language', { current: lang.toUpperCase(), next: nextLang.toUpperCase() })"
-          @click="toggleLang"
-        />
-
         <ColorModeToggle />
       </template>
 
@@ -123,6 +112,19 @@ useAdminShortcut()
         <p class="text-muted text-sm">
           © {{ new Date().getFullYear() }}
         </p>
+      </template>
+
+      <template #right>
+        <!-- Idioma: un solo botón que muestra el idioma activo y alterna. -->
+        <UButton
+          icon="i-lucide-languages"
+          :label="lang.toUpperCase()"
+          size="xs"
+          color="neutral"
+          variant="soft"
+          :aria-label="t('nav.language', { current: lang.toUpperCase(), next: nextLang.toUpperCase() })"
+          @click="toggleLang"
+        />
       </template>
     </UFooter>
   </div>
