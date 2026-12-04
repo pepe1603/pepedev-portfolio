@@ -37,9 +37,9 @@ const message = computed(() => detail.value ?? t('session.defaultDetail'))
 // En una pantalla de acceso no tiene sentido mandarse al propio login con un
 // redirect al login: acabaría en /admin, que es exactamente donde no puede
 // entrar. Ahí se va directo al panel.
-const loginTarget = computed(() => route.path.startsWith('/login')
+const loginTarget = computed(() => route.path.replace(/^\/en(?=\/|$)/, '').startsWith('/login')
   ? { path: '/admin' }
-  : { path: '/login', query: { redirect: route.fullPath } })
+  : { path: localePath('/login'), query: { redirect: route.fullPath } })
 
 async function backToLogin() {
   close()

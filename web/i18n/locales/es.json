@@ -198,5 +198,72 @@
     "copyUrl": "Copiar la URL",
     "copyUrlDesc": "La dirección de esta página",
     "results": "Resultados"
+  },
+  "auth": {
+    "email": "Email",
+    "emailPh": "tu{'@'}email.com",
+    "password": "Contraseña",
+    "passwordPh": "••••••••",
+    "backToPortfolio": "Volver al portfolio",
+    "backToLogin": "Volver al inicio de sesión",
+    "errEmail": "Introduce un email válido",
+    "errPasswordRequired": "La contraseña es obligatoria",
+    "login": {
+      "seoTitle": "Acceso — pepedev",
+      "title": "Acceso al panel",
+      "description": "Introduce tus credenciales para continuar.",
+      "submit": "Entrar",
+      "forgot": "¿Olvidaste tu contraseña?",
+      "signedIn": "Sesión iniciada como {email}",
+      "failed": "No se pudo iniciar sesión"
+    },
+    "verify": {
+      "seoTitle": "Verificación — pepedev",
+      "invalidTitle": "Verificación no válida",
+      "invalidText": "Falta el identificador del intento de acceso. Vuelve a iniciar sesión.",
+      "title": "Verifica tu identidad",
+      "text": "Hemos enviado un código de 6 dígitos a tu correo. Caduca en 5 minutos.",
+      "codeLabel": "Código de verificación",
+      "submit": "Verificar",
+      "noCode": "¿No te ha llegado?",
+      "resend": "Reenviar código",
+      "resendIn": "Reenviar en {seconds} s",
+      "signedIn": "Sesión iniciada",
+      "resent": "Código reenviado",
+      "wrong": "Código incorrecto",
+      "retryIn": "Podrás pedir otro código en {seconds} s.",
+      "expired": "La verificación ha caducado. Vuelve a iniciar sesión.",
+      "resendFailed": "No se pudo reenviar el código"
+    },
+    "recover": {
+      "seoTitle": "Recuperar contraseña — pepedev",
+      "title": "Recuperar contraseña",
+      "description": "Te enviaremos un enlace para crear una nueva.",
+      "submit": "Enviar enlace",
+      "sentTitle": "Revisa tu correo",
+      "sentTo": "Si {email} está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.",
+      "sentGeneric": "Si el email está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.",
+      "tooMany": "Demasiadas solicitudes. Inténtalo de nuevo en {seconds} s.",
+      "failed": "No se pudo enviar la solicitud",
+      "otherEmail": "Usar otro email"
+    },
+    "reset": {
+      "seoTitle": "Nueva contraseña — pepedev",
+      "title": "Nueva contraseña",
+      "description": "Elige una contraseña de al menos 8 caracteres. Al guardarla se cerrarán todas tus sesiones.",
+      "submit": "Guardar contraseña",
+      "invalidTitle": "Enlace no válido",
+      "invalidText": "El enlace no incluye el token de recuperación. Solicita uno nuevo.",
+      "newPassword": "Nueva contraseña",
+      "hint": "Mín. 8 caracteres",
+      "repeat": "Repite la contraseña",
+      "errMin": "La contraseña debe tener al menos 8 caracteres",
+      "errRepeat": "Repite la contraseña",
+      "errMatch": "Las contraseñas no coinciden",
+      "done": "Contraseña actualizada. Inicia sesión con la nueva.",
+      "failed": "No se pudo actualizar la contraseña",
+      "requestOther": "Solicitar otro enlace",
+      "request": "Solicitar un enlace"
+    }
   }
 }

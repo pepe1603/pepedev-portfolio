@@ -198,5 +198,72 @@
     "copyUrl": "Copy URL",
     "copyUrlDesc": "This page's address",
     "results": "Results"
+  },
+  "auth": {
+    "email": "Email",
+    "emailPh": "you{'@'}email.com",
+    "password": "Password",
+    "passwordPh": "••••••••",
+    "backToPortfolio": "Back to portfolio",
+    "backToLogin": "Back to sign in",
+    "errEmail": "Enter a valid email",
+    "errPasswordRequired": "Password is required",
+    "login": {
+      "seoTitle": "Sign in — pepedev",
+      "title": "Dashboard access",
+      "description": "Enter your credentials to continue.",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?",
+      "signedIn": "Signed in as {email}",
+      "failed": "Could not sign in"
+    },
+    "verify": {
+      "seoTitle": "Verification — pepedev",
+      "invalidTitle": "Invalid verification",
+      "invalidText": "The sign-in attempt identifier is missing. Please sign in again.",
+      "title": "Verify your identity",
+      "text": "We sent a 6-digit code to your email. It expires in 5 minutes.",
+      "codeLabel": "Verification code",
+      "submit": "Verify",
+      "noCode": "Didn't get it?",
+      "resend": "Resend code",
+      "resendIn": "Resend in {seconds} s",
+      "signedIn": "Signed in",
+      "resent": "Code resent",
+      "wrong": "Wrong code",
+      "retryIn": "You can request another code in {seconds} s.",
+      "expired": "Verification expired. Please sign in again.",
+      "resendFailed": "Could not resend the code"
+    },
+    "recover": {
+      "seoTitle": "Recover password — pepedev",
+      "title": "Recover password",
+      "description": "We'll email you a link to create a new one.",
+      "submit": "Send link",
+      "sentTitle": "Check your email",
+      "sentTo": "If {email} is registered, you'll receive a link to reset your password. The link expires in 30 minutes.",
+      "sentGeneric": "If the email is registered, you'll receive a link to reset your password. The link expires in 30 minutes.",
+      "tooMany": "Too many requests. Try again in {seconds} s.",
+      "failed": "Could not send the request",
+      "otherEmail": "Use another email"
+    },
+    "reset": {
+      "seoTitle": "New password — pepedev",
+      "title": "New password",
+      "description": "Choose a password of at least 8 characters. Saving it will sign you out everywhere.",
+      "submit": "Save password",
+      "invalidTitle": "Invalid link",
+      "invalidText": "The link doesn't include the recovery token. Request a new one.",
+      "newPassword": "New password",
+      "hint": "Min. 8 characters",
+      "repeat": "Repeat password",
+      "errMin": "Password must be at least 8 characters",
+      "errRepeat": "Repeat the password",
+      "errMatch": "Passwords don't match",
+      "done": "Password updated. Sign in with the new one.",
+      "failed": "Could not update the password",
+      "requestOther": "Request another link",
+      "request": "Request a link"
+    }
   }
 }

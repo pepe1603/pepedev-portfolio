@@ -6,11 +6,10 @@
 // renderizan el suyo por dentro. El ancho sale de --ui-container (main.css).
 //
 // Contacto no es ruta: es un ancla de la landing (#contacto).
-// El selector de idioma cambia useLang, que useApi usa para ?lang=.
+// El selector de idioma cambia el locale de i18n; useLang() lo refleja y useApi lo manda como ?lang=.
 
 // Estado compartido con AppCommandPalette y el atajo ⌘K / Ctrl+K.
 const isCommandPaletteOpen = useCommandPalette()
-const lang = useLang()
 const { t, locale, locales, setLocale } = useI18n()
 const localePath = useLocalePath()
 
@@ -22,17 +21,6 @@ const navLinks = computed(() => [
   { label: t('nav.certificates'), to: localePath('/certificados') },
   { label: t('nav.contact'), to: localePath('/#contacto') }
 ])
-
-// Idiomas disponibles (los de nuxt.config). El activo lleva check en el menú de
-// escritorio y variante sólida en el menú móvil.
-const localeItems = computed(() =>
-  locales.value.map(l => ({
-    label: l.name ?? l.code,
-    type: 'checkbox' as const,
-    checked: l.code === locale.value,
-    onSelect: () => setLocale(l.code)
-  }))
-)
 
 // Atajo oculto al panel: Ctrl+Shift+U / ⌘+Shift+U. La web pública no tiene
 // ningún enlace visible hacia /admin; esta es la vía de acceso. Solo se
@@ -137,18 +125,10 @@ useAdminShortcut()
 
       <template #right>
         <!-- Idioma (escritorio): globo que despliega los idiomas; en móvil va en el menú de la cabecera. -->
-        <UDropdownMenu
+        <LocaleMenu
           class="hidden lg:inline-flex"
-          :items="localeItems"
-          :content="{ side: 'top', align: 'end' }"
-        >
-          <UButton
-            icon="i-lucide-globe"
-            color="neutral"
-            variant="ghost"
-            :aria-label="t('nav.language', { current: lang.toUpperCase() })"
-          />
-        </UDropdownMenu>
+          side="top"
+        />
       </template>
     </UFooter>
   </div>

@@ -11,7 +11,9 @@ import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Acceso — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const localePath = useLocalePath()
+useSeoMeta({ title: t('auth.login.seoTitle'), robots: 'noindex' })
 
 const route = useRoute()
 const auth = useAuthApi()
@@ -26,24 +28,24 @@ const fields: AuthFormField[] = [
   {
     name: 'email',
     type: 'email',
-    label: 'Email',
-    placeholder: 'tu@email.com',
+    label: t('auth.email'),
+    placeholder: t('auth.emailPh'),
     required: true,
     autocomplete: 'username'
   },
   {
     name: 'password',
     type: 'password',
-    label: 'Contraseña',
-    placeholder: '••••••••',
+    label: t('auth.password'),
+    placeholder: t('auth.passwordPh'),
     required: true,
     autocomplete: 'current-password'
   }
 ]
 
 const schema = z.object({
-  email: z.email('Introduce un email válido'),
-  password: z.string('La contraseña es obligatoria').min(1, 'La contraseña es obligatoria')
+  email: z.email(t('auth.errEmail')),
+  password: z.string(t('auth.errPasswordRequired')).min(1, t('auth.errPasswordRequired'))
 })
 type Schema = z.output<typeof schema>
 
@@ -59,18 +61,18 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     // el destino para volver a él una vez verificado el código.
     if ('challengeId' in result) {
       await navigateTo({
-        path: '/verificar',
+        path: localePath('/verificar'),
         query: { challenge: result.challengeId, redirect: redirectTarget }
       })
       return
     }
 
     await fetchSession()
-    notify(`Sesión iniciada como ${result.user.email}`)
+    notify(t('auth.login.signedIn', { email: result.user.email }))
 
     await navigateTo(redirectTarget)
   } catch (error) {
-    formError.value = (error as ApiError).problem?.detail ?? 'No se pudo iniciar sesión'
+    formError.value = (error as ApiError).problem?.detail ?? t('auth.login.failed')
   }
 }
 </script>
@@ -80,20 +82,20 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     <UAuthForm
       :schema="schema"
       :fields="fields"
-      title="Acceso al panel"
-      description="Introduce tus credenciales para continuar."
+      :title="t('auth.login.title')"
+      :description="t('auth.login.description')"
       icon="i-lucide-shield-check"
-      :submit="{ label: 'Entrar', block: true }"
+      :submit="{ label: t('auth.login.submit'), block: true }"
       loading-auto
       @submit="onSubmit"
     >
       <template #password-hint>
         <ULink
-          to="/recuperar"
+          :to="localePath('/recuperar')"
           class="text-primary font-medium"
           tabindex="-1"
         >
-          ¿Olvidaste tu contraseña?
+          {{ t('auth.login.forgot') }}
         </ULink>
       </template>
 
@@ -109,10 +111,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
       <template #footer>
         <ULink
-          to="/"
+          :to="localePath('/')"
           class="text-primary font-medium"
         >
-          Volver al portfolio
+          {{ t('auth.backToPortfolio') }}
         </ULink>
       </template>
     </UAuthForm>

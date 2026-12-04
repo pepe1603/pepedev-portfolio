@@ -15,7 +15,9 @@ import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Nueva contraseña — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const localePath = useLocalePath()
+useSeoMeta({ title: t('auth.reset.seoTitle'), robots: 'noindex' })
 
 const route = useRoute()
 const auth = useAuthApi()
@@ -30,8 +32,8 @@ const fields: AuthFormField[] = [
   {
     name: 'email',
     type: 'email',
-    label: 'Email',
-    placeholder: 'tu@email.com',
+    label: t('auth.email'),
+    placeholder: t('auth.emailPh'),
     required: true,
     autocomplete: 'username',
     autofocus: true,
@@ -40,28 +42,28 @@ const fields: AuthFormField[] = [
   {
     name: 'password',
     type: 'password',
-    label: 'Nueva contraseña',
-    hint: 'Mín. 8 caracteres',
-    placeholder: '••••••••',
+    label: t('auth.reset.newPassword'),
+    hint: t('auth.reset.hint'),
+    placeholder: t('auth.passwordPh'),
     required: true,
     autocomplete: 'new-password'
   },
   {
     name: 'passwordConfirmation',
     type: 'password',
-    label: 'Repite la contraseña',
-    placeholder: '••••••••',
+    label: t('auth.reset.repeat'),
+    placeholder: t('auth.passwordPh'),
     required: true,
     autocomplete: 'new-password'
   }
 ]
 
 const schema = z.object({
-  email: z.email('Introduce un email válido'),
-  password: z.string('La contraseña es obligatoria').min(8, 'La contraseña debe tener al menos 8 caracteres'),
-  passwordConfirmation: z.string('Repite la contraseña').min(1, 'Repite la contraseña')
+  email: z.email(t('auth.errEmail')),
+  password: z.string(t('auth.errPasswordRequired')).min(8, t('auth.reset.errMin')),
+  passwordConfirmation: z.string(t('auth.reset.errRepeat')).min(1, t('auth.reset.errRepeat'))
 }).refine(data => data.password === data.passwordConfirmation, {
-  message: 'Las contraseñas no coinciden',
+  message: t('auth.reset.errMatch'),
   path: ['passwordConfirmation']
 })
 type Schema = z.output<typeof schema>
@@ -73,10 +75,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
   try {
     await auth.confirmPasswordReset(event.data.email, token.value, event.data.password)
-    notify('Contraseña actualizada. Inicia sesión con la nueva.')
-    await navigateTo('/login')
+    notify(t('auth.reset.done'))
+    await navigateTo(localePath('/login'))
   } catch (error) {
-    formError.value = (error as ApiError).problem?.detail ?? 'No se pudo actualizar la contraseña'
+    formError.value = (error as ApiError).problem?.detail ?? t('auth.reset.failed')
   }
 }
 </script>
@@ -88,8 +90,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       color="error"
       variant="subtle"
       icon="i-lucide-link-2-off"
-      title="Enlace no válido"
-      description="El enlace no incluye el token de recuperación. Solicita uno nuevo."
+      :title="t('auth.reset.invalidTitle')"
+      :description="t('auth.reset.invalidText')"
       role="alert"
     />
 
@@ -97,10 +99,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       v-else
       :schema="schema"
       :fields="fields"
-      title="Nueva contraseña"
-      description="Elige una contraseña de al menos 8 caracteres. Al guardarla se cerrarán todas tus sesiones."
+      :title="t('auth.reset.title')"
+      :description="t('auth.reset.description')"
       icon="i-lucide-key-round"
-      :submit="{ label: 'Guardar contraseña', block: true }"
+      :submit="{ label: t('auth.reset.submit'), block: true }"
       loading-auto
       @submit="onSubmit"
     >
@@ -118,10 +120,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     <template #footer>
       <ULink
-        to="/recuperar"
+        :to="localePath('/recuperar')"
         class="text-primary font-medium"
       >
-        {{ token ? 'Solicitar otro enlace' : 'Solicitar un enlace' }}
+        {{ token ? t('auth.reset.requestOther') : t('auth.reset.request') }}
       </ULink>
     </template>
   </UPageCard>

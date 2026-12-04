@@ -16,7 +16,9 @@ import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Recuperar contraseña — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const localePath = useLocalePath()
+useSeoMeta({ title: t('auth.recover.seoTitle'), robots: 'noindex' })
 
 const auth = useAuthApi()
 
@@ -24,8 +26,8 @@ const fields: AuthFormField[] = [
   {
     name: 'email',
     type: 'email',
-    label: 'Email',
-    placeholder: 'tu@email.com',
+    label: t('auth.email'),
+    placeholder: t('auth.emailPh'),
     required: true,
     autocomplete: 'username',
     autofocus: true
@@ -33,7 +35,7 @@ const fields: AuthFormField[] = [
 ]
 
 const schema = z.object({
-  email: z.email('Introduce un email válido')
+  email: z.email(t('auth.errEmail'))
 })
 type Schema = z.output<typeof schema>
 
@@ -43,8 +45,8 @@ const sentTo = ref('')
 const formError = ref('')
 
 const sentDescription = computed(() => sentTo.value
-  ? `Si ${sentTo.value} está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.`
-  : 'Si el email está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.')
+  ? t('auth.recover.sentTo', { email: sentTo.value })
+  : t('auth.recover.sentGeneric'))
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   formError.value = ''
@@ -57,8 +59,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     const problem = (error as ApiError).problem
     // El 429 trae los segundos de espera en Retry-After, no en el body.
     formError.value = problem?.status === 429 && problem.retryAfter
-      ? `Demasiadas solicitudes. Inténtalo de nuevo en ${problem.retryAfter} s.`
-      : problem?.detail ?? 'No se pudo enviar la solicitud'
+      ? t('auth.recover.tooMany', { seconds: problem.retryAfter })
+      : problem?.detail ?? t('auth.recover.failed')
   }
 }
 
@@ -77,7 +79,7 @@ function reset() {
       color="success"
       variant="subtle"
       icon="i-lucide-mail-check"
-      title="Revisa tu correo"
+      :title="t('auth.recover.sentTitle')"
       :description="sentDescription"
       role="status"
     />
@@ -86,10 +88,10 @@ function reset() {
       v-else
       :schema="schema"
       :fields="fields"
-      title="Recuperar contraseña"
-      description="Te enviaremos un enlace para crear una nueva."
+      :title="t('auth.recover.title')"
+      :description="t('auth.recover.description')"
       icon="i-lucide-key-round"
-      :submit="{ label: 'Enviar enlace', block: true }"
+      :submit="{ label: t('auth.recover.submit'), block: true }"
       loading-auto
       @submit="onSubmit"
     >
@@ -108,17 +110,17 @@ function reset() {
     <template #footer>
       <div class="flex flex-col items-center gap-1">
         <ULink
-          to="/login"
+          :to="localePath('/login')"
           class="text-primary font-medium"
         >
-          Volver al inicio de sesión
+          {{ t('auth.backToLogin') }}
         </ULink>
         <UButton
           v-if="sent"
           variant="link"
           color="neutral"
           size="sm"
-          label="Usar otro email"
+          :label="t('auth.recover.otherEmail')"
           @click="reset"
         />
       </div>

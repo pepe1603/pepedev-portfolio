@@ -12,7 +12,9 @@
 import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Verificación — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const localePath = useLocalePath()
+useSeoMeta({ title: t('auth.verify.seoTitle'), robots: 'noindex' })
 
 const OTP_LENGTH = 6
 const RESEND_COOLDOWN_SECONDS = 30
@@ -56,11 +58,11 @@ async function verify() {
   try {
     await auth.verifyOtp(challengeId, value)
     await fetchSession()
-    notify('Sesión iniciada')
+    notify(t('auth.verify.signedIn'))
     await navigateTo(redirectTarget)
   } catch (err) {
     const problem = (err as ApiError).problem
-    error.value = problem?.detail ?? 'Código incorrecto'
+    error.value = problem?.detail ?? t('auth.verify.wrong')
     // El código se consume en cada intento: se limpia para el siguiente.
     code.value = []
   } finally {
@@ -77,17 +79,17 @@ async function resend() {
   resending.value = true
   try {
     await auth.resendOtp(challengeId)
-    notify('Código reenviado')
+    notify(t('auth.verify.resent'))
     startCooldown(RESEND_COOLDOWN_SECONDS)
   } catch (err) {
     const problem = (err as ApiError).problem
     if (problem?.status === 429 && problem.retryAfter) {
       startCooldown(problem.retryAfter)
-      error.value = `Podrás pedir otro código en ${problem.retryAfter} s.`
+      error.value = t('auth.verify.retryIn', { seconds: problem.retryAfter })
     } else if (problem?.status === 401) {
-      error.value = 'La verificación ha caducado. Vuelve a iniciar sesión.'
+      error.value = t('auth.verify.expired')
     } else {
-      error.value = problem?.detail ?? 'No se pudo reenviar el código'
+      error.value = problem?.detail ?? t('auth.verify.resendFailed')
     }
   } finally {
     resending.value = false
@@ -102,8 +104,8 @@ async function resend() {
       color="error"
       variant="subtle"
       icon="i-lucide-link-2-off"
-      title="Verificación no válida"
-      description="Falta el identificador del intento de acceso. Vuelve a iniciar sesión."
+      :title="t('auth.verify.invalidTitle')"
+      :description="t('auth.verify.invalidText')"
       role="alert"
     />
 
@@ -115,10 +117,10 @@ async function resend() {
           aria-hidden="true"
         />
         <h1 class="text-highlighted text-xl font-semibold">
-          Verifica tu identidad
+          {{ t('auth.verify.title') }}
         </h1>
         <p class="text-muted text-sm">
-          Hemos enviado un código de 6 dígitos a tu correo. Caduca en 5 minutos.
+          {{ t('auth.verify.text') }}
         </p>
       </div>
 
@@ -142,13 +144,13 @@ async function resend() {
           otp
           autofocus
           :disabled="loading"
-          aria-label="Código de verificación"
+          :aria-label="t('auth.verify.codeLabel')"
           @complete="verify"
         />
 
         <UButton
           type="submit"
-          label="Verificar"
+          :label="t('auth.verify.submit')"
           block
           :loading="loading"
           :disabled="code.join('').length !== OTP_LENGTH"
@@ -156,13 +158,13 @@ async function resend() {
       </form>
 
       <p class="text-muted text-center text-sm">
-        ¿No te ha llegado?
+        {{ t('auth.verify.noCode') }}
         <UButton
           variant="link"
           color="primary"
           :loading="resending"
           :disabled="cooldown > 0 || loading"
-          :label="cooldown > 0 ? `Reenviar en ${cooldown} s` : 'Reenviar código'"
+          :label="cooldown > 0 ? t('auth.verify.resendIn', { seconds: cooldown }) : t('auth.verify.resend')"
           @click="resend"
         />
       </p>
@@ -170,10 +172,10 @@ async function resend() {
 
     <template #footer>
       <ULink
-        to="/login"
+        :to="localePath('/login')"
         class="text-primary font-medium"
       >
-        Volver al inicio de sesión
+        {{ t('auth.backToLogin') }}
       </ULink>
     </template>
   </UPageCard>
