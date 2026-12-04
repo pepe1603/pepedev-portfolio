@@ -251,9 +251,12 @@
       "sentTitle": "Revisa tu correo",
       "sentTo": "Si {email} está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.",
       "sentGeneric": "Si el email está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.",
-      "tooMany": "Demasiadas solicitudes. Inténtalo de nuevo en {seconds} s.",
+      "tooMany": "Demasiadas solicitudes. Inténtalo de nuevo en {wait}.",
       "failed": "No se pudo enviar la solicitud",
-      "otherEmail": "Usar otro email"
+      "otherEmail": "Usar otro email",
+      "spamHint": "Si no lo ves, revisa la carpeta de spam o correo no deseado.",
+      "resend": "Reenviar enlace",
+      "resendIn": "Reenviar en {wait}"
     },
     "reset": {
       "seoTitle": "Nueva contraseña — pepedev",

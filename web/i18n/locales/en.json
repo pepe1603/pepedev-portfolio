@@ -251,9 +251,12 @@
       "sentTitle": "Check your email",
       "sentTo": "If {email} is registered, you'll receive a link to reset your password. The link expires in 30 minutes.",
       "sentGeneric": "If the email is registered, you'll receive a link to reset your password. The link expires in 30 minutes.",
-      "tooMany": "Too many requests. Try again in {seconds} s.",
+      "tooMany": "Too many requests. Try again in {wait}.",
       "failed": "Could not send the request",
-      "otherEmail": "Use another email"
+      "otherEmail": "Use another email",
+      "spamHint": "If you don't see it, check your spam or junk folder.",
+      "resend": "Resend link",
+      "resendIn": "Resend in {wait}"
     },
     "reset": {
       "seoTitle": "New password — pepedev",
