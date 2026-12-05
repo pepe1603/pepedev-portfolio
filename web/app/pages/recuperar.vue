@@ -52,32 +52,50 @@ const sentDescription = computed(() => sentTo.value
 // Reenvío: el correo puede tardar o caer en spam. El enfriamiento local evita
 // pulsar en bucle y gastar el límite por IP (APP_RESET_RATE_MAX_IP).
 const RESEND_COOLDOWN_SECONDS = 60
+// Una sola cuenta atrás para todo: el enfriamiento normal del reenvío (kind = null) y los
+// bloqueos del servidor, 'rate' (429) y 'down' (503). En los bloqueos el aviso cuenta en vivo
+// y se desactiva el botón de enviar o reenviar hasta que acabe.
 const cooldown = ref(0)
+const lockKind = ref<'rate' | 'down' | null>(null)
 const resending = ref(false)
 let cooldownTimer: ReturnType<typeof setInterval> | undefined
 
-function startCooldown(seconds: number) {
+function startCooldown(seconds: number, kind: 'rate' | 'down' | null = null) {
   cooldown.value = seconds
+  lockKind.value = kind
   clearInterval(cooldownTimer)
   cooldownTimer = setInterval(() => {
     cooldown.value -= 1
     if (cooldown.value <= 0) {
       clearInterval(cooldownTimer)
+      lockKind.value = null
     }
   }, 1000)
 }
 
+const lockMessage = computed(() => cooldown.value > 0 && lockKind.value
+  ? t(lockKind.value === 'down' ? 'auth.unavailableWait' : 'auth.recover.tooMany', { wait: waitLabel(cooldown.value) })
+  : '')
+const lockIcon = computed(() => lockKind.value === 'down' ? 'i-lucide-cloud-off' : 'i-lucide-lock')
+// Lo que se pinta en la alerta de error: el bloqueo vivo manda sobre el último error.
+const alertText = computed(() => lockMessage.value || formError.value)
+
 onBeforeUnmount(() => clearInterval(cooldownTimer))
 
-/** Devuelve el mensaje de error para un fallo de la petición. */
+/** Mensaje de error de un fallo; en 429 y 503 arranca el bloqueo y no hace falta texto fijo. */
 function errorMessage(error: unknown) {
   const problem = (error as ApiError).problem
   // El 429 trae los segundos de espera en Retry-After, no en el body.
   if (problem?.status === 429 && problem.retryAfter) {
-    startCooldown(problem.retryAfter)
-    return t('auth.recover.tooMany', { wait: waitLabel(problem.retryAfter) })
+    startCooldown(problem.retryAfter, 'rate')
+    return ''
   }
-  return problem?.status === 503 ? t('auth.unavailable') : t('auth.recover.failed')
+  if (problem?.status === 503) {
+    // Spring manda Retry-After: 5; si no llegara, se usa el mismo valor.
+    startCooldown(problem.retryAfter ?? 5, 'down')
+    return ''
+  }
+  return t('auth.recover.failed')
 }
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
@@ -113,6 +131,7 @@ async function resend() {
 function reset() {
   clearInterval(cooldownTimer)
   cooldown.value = 0
+  lockKind.value = null
   sent.value = false
   sentTo.value = ''
   formError.value = ''
@@ -139,11 +158,11 @@ function reset() {
       </p>
 
       <UAlert
-        v-if="formError"
+        v-if="alertText"
         color="error"
         variant="subtle"
-        icon="i-lucide-circle-x"
-        :title="formError"
+        :icon="lockMessage ? lockIcon : 'i-lucide-circle-x'"
+        :title="alertText"
         role="alert"
       />
 
@@ -176,17 +195,17 @@ function reset() {
       :title="t('auth.recover.title')"
       :description="t('auth.recover.description')"
       icon="i-lucide-key-round"
-      :submit="{ label: t('auth.recover.submit'), block: true }"
+      :submit="{ label: t('auth.recover.submit'), block: true, disabled: cooldown > 0 }"
       loading-auto
       @submit="onSubmit"
     >
       <template #validation>
         <UAlert
-          v-if="formError"
+          v-if="alertText"
           color="error"
           variant="subtle"
-          icon="i-lucide-circle-x"
-          :title="formError"
+          :icon="lockMessage ? lockIcon : 'i-lucide-circle-x'"
+          :title="alertText"
           role="alert"
         />
       </template>
