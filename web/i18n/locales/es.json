@@ -280,10 +280,11 @@
       "invalidToken": "El enlace no es válido o ha caducado. Solicita uno nuevo."
     },
     "tooMany": "Demasiados intentos: el acceso está bloqueado temporalmente. Inténtalo de nuevo en {wait}.",
-    "unavailable": "El servicio no está disponible ahora mismo. Inténtalo de nuevo en unos segundos.",
+    "unavailable": "Estamos teniendo problemas técnicos y no podemos procesar tu solicitud. Inténtalo de nuevo en unos segundos.",
     "wait": {
       "min": "{n} min",
       "sec": "{n} s"
-    }
+    },
+    "unavailableWait": "Estamos teniendo problemas técnicos. Puedes volver a intentarlo en {wait}."
   }
 }

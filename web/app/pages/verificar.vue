@@ -29,7 +29,7 @@ const { fetch: fetchSession } = useUserSession()
 const { notify } = useAppNotify()
 
 const challengeId = typeof route.query.challenge === 'string' ? route.query.challenge : ''
-const redirectTarget = typeof route.query.redirect === 'string' ? route.query.redirect : '/admin'
+const redirectTarget = safeRedirect(route.query.redirect)
 
 const code = ref<number[]>([])
 const error = ref('')

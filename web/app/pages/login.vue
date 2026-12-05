@@ -23,7 +23,30 @@ const { notify } = useAppNotify()
 
 // Destino al que volver tras autenticarse; lo pone el middleware al
 // interceptar una visita a /admin sin sesión.
-const redirectTarget = typeof route.query.redirect === 'string' ? route.query.redirect : '/admin'
+const redirectTarget = safeRedirect(route.query.redirect)
+
+// Bloqueo por rate limit (429): el botón se desactiva y el aviso cuenta atrás en vivo,
+// en vez de un mensaje fijo que se queda desfasado y obliga a adivinar cuándo reintentar.
+// 'rate' = demasiados intentos; 'down' = el servidor no puede atender (503). Misma cuenta atrás,
+// distinto motivo: al usuario se le da la causa en términos genéricos, sin detalles internos.
+const lockedFor = ref(0)
+const lockKind = ref<'rate' | 'down'>('rate')
+let lockTimer: ReturnType<typeof setInterval> | undefined
+
+function startLock(seconds: number, kind: 'rate' | 'down' = 'rate') {
+  lockKind.value = kind
+  lockedFor.value = seconds
+  clearInterval(lockTimer)
+  lockTimer = setInterval(() => {
+    lockedFor.value -= 1
+    if (lockedFor.value <= 0) {
+      clearInterval(lockTimer)
+      formError.value = ''
+    }
+  }, 1000)
+}
+
+onBeforeUnmount(() => clearInterval(lockTimer))
 
 const fields: AuthFormField[] = [
   {
@@ -83,9 +106,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           ? t('auth.login.attemptsLeft', { n: left }, left)
           : t('auth.login.locked')
     } else if (problem?.status === 429 && problem.retryAfter) {
-      formError.value = t('auth.tooMany', { wait: waitLabel(problem.retryAfter) })
+      startLock(problem.retryAfter)
     } else if (problem?.status === 503) {
-      formError.value = t('auth.unavailable')
+      // Spring manda Retry-After: 5; si no llegara, se usa el mismo valor.
+      startLock(problem.retryAfter ?? 5, 'down')
     } else {
       formError.value = t('auth.login.failed')
     }
@@ -101,7 +125,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       :title="t('auth.login.title')"
       :description="t('auth.login.description')"
       icon="i-lucide-shield-check"
-      :submit="{ label: t('auth.login.submit'), block: true }"
+      :submit="{ label: t('auth.login.submit'), block: true, disabled: lockedFor > 0 }"
       loading-auto
       @submit="onSubmit"
     >
@@ -117,19 +141,27 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
       <template #validation>
         <UAlert
-          v-if="formError"
+          v-if="lockedFor > 0 || formError"
           color="error"
           variant="subtle"
-          icon="i-lucide-circle-x"
-          :title="formError"
+          :icon="lockedFor > 0 ? (lockKind === 'down' ? 'i-lucide-cloud-off' : 'i-lucide-lock') : 'i-lucide-circle-x'"
+          :title="lockedFor > 0
+            ? t(lockKind === 'down' ? 'auth.unavailableWait' : 'auth.tooMany', { wait: waitLabel(lockedFor) })
+            : formError"
+          role="alert"
         />
       </template>
 
       <template #footer>
         <ULink
           :to="localePath('/')"
-          class="text-primary font-medium"
+          class="text-primary inline-flex items-center gap-1.5 font-medium"
         >
+          <UIcon
+            name="i-lucide-arrow-left"
+            class="size-4"
+            aria-hidden="true"
+          />
           {{ t('auth.backToPortfolio') }}
         </ULink>
       </template>

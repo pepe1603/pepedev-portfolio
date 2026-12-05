@@ -280,10 +280,11 @@
       "invalidToken": "The link is invalid or has expired. Request a new one."
     },
     "tooMany": "Too many attempts: sign-in is temporarily locked. Try again in {wait}.",
-    "unavailable": "The service is unavailable right now. Try again in a few seconds.",
+    "unavailable": "We're having technical problems and can't process your request. Please try again in a few seconds.",
     "wait": {
       "min": "{n} min",
       "sec": "{n} s"
-    }
+    },
+    "unavailableWait": "We're having technical problems. You can try again in {wait}."
   }
 }
