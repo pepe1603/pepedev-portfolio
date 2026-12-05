@@ -217,14 +217,13 @@ async function resend() {
           @click="resend"
         />
       </p>
-    </template>
 
-    <!-- Sin challenge o con el challenge muerto ya hay un botón a /login: el enlace del pie sobraría. -->
-    <template
-      v-if="challengeId && !locked"
-      #footer
-    >
-      <div class="flex justify-center">
+      <!-- Sin slot #footer condicional: con v-if provocaba un hydration mismatch en UPageCard
+           (error 500 al recargar). Sin challenge o con el challenge muerto ya hay un botón a /login. -->
+      <div
+        v-if="!locked"
+        class="border-default flex justify-center border-t pt-4"
+      >
         <ULink
           :to="localePath('/login')"
           class="text-primary inline-flex items-center gap-1.5 font-medium"
@@ -238,5 +237,6 @@ async function resend() {
         </ULink>
       </div>
     </template>
+
   </UPageCard>
 </template>
