@@ -8,6 +8,25 @@ spring:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
+    # SOLO DESARROLLO CON TÚNEL SSH: descomentar únicamente si Postgres se alcanza por un túnel
+    # (VPS Teramont). Está comentado a propósito: en Docker Compose, con la API y Postgres en la
+    # misma red, no hay NAT/ISP que mate conexiones inactivas y los defaults de Hikari bastan
+    # (valida la conexión al prestarla y reemplaza las muertas tras un reinicio de Postgres).
+    #
+    # Problema que resuelve: si el ISP/NAT corta el túnel por inactividad, las conexiones del
+    # pool quedan muertas y salen warnings "Failed to validate connection ... This connection
+    # has been closed". Esto reduce los cortes por inactividad, NO evita los warnings cuando el
+    # túnel se cae de verdad (probado el 2026-12-04: Hikari descarta las muertas y se recupera
+    # solo cuando el túnel vuelve). Lo que arregla la causa es el keepalive de ssh y el servicio
+    # teramont-tunnel (ver VPS-TERAMONT.md).
+    #  - keepalive-time: ping cada 60 s a las conexiones inactivas. Debe ser < max-lifetime.
+    #  - max-lifetime: recicla cada conexión a los 5 min (default 30 min).
+    #  - connection-timeout: falla a los 5 s (default 30 s) si no hay conexión disponible.
+    #    Es lo único útil también en producción, si algún día se quiere activar suelto.
+    # hikari:
+    #   keepalive-time: 60000
+    #   max-lifetime: 300000
+    #   connection-timeout: 5000
   jpa:
     hibernate:
       ddl-auto: validate   # el schema lo maneja Flyway, nunca Hibernate
