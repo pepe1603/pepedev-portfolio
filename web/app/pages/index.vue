@@ -78,6 +78,8 @@ useHead({
   ]
 })
 
+const cvLink = useCvLink(profile)
+
 const contactLinks = computed(() => {
   const p = profile.value
   if (!p) return []
@@ -95,13 +97,6 @@ const contactLinks = computed(() => {
           label: 'LinkedIn',
           to: p.linkedinUrl,
           icon: 'i-simple-icons-linkedin'
-        }
-      : null,
-    p.emailPublic
-      ? {
-          label: t('contact.email'),
-          to: `mailto:${p.emailPublic}`,
-          icon: 'i-lucide-mail'
         }
       : null,
     p.websiteUrl
@@ -151,6 +146,9 @@ const contactLinks = computed(() => {
         <RevealOnScroll animation="blur">
           <ContactSection
             :links="contactLinks"
+            :email="profile.emailPublic ?? undefined"
+            :location="profile.location ?? undefined"
+            :cv-url="cvLink ?? undefined"
           />
         </RevealOnScroll>
       </div>

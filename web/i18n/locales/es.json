@@ -72,10 +72,10 @@
       "fieldsNeedAttention": "{n} campo necesita atención. | {n} campos necesitan atención."
     },
     "headline": "HABLEMOS",
-    "title": "¿Tienes un proyecto en mente?",
-    "description": "Cuéntame tu idea, una propuesta de colaboración o cualquier duda. Estoy al tanto de los mensajes y te responderé lo antes posible.",
-    "cardTitle": "Hablemos de tu idea",
-    "cardText": "Si buscas desarrollar una aplicación, necesitas ayuda con una API o quieres colaborar en un proyecto, puedes escribirme mediante este formulario.",
+    "title": "¿Trabajamos juntos?",
+    "description": "Si buscas incorporar a un desarrollador a tu equipo, tienes un proyecto o quieres conocer mi trabajo, escríbeme. Respondo lo antes posible.",
+    "cardTitle": "Abierto a nuevas oportunidades",
+    "cardText": "Ofertas de empleo, proyectos freelance o colaboraciones: usa el formulario o contáctame directamente. Aquí también puedes descargar mi CV.",
     "findMe": "También puedes encontrarme en",
     "formTitle": "Envíame un mensaje",
     "required": "Los campos marcados son obligatorios.",
@@ -90,7 +90,17 @@
     "messagePh": "Cuéntame los detalles de tu propuesta...",
     "send": "Enviar mensaje",
     "privacy": "Tus datos se utilizarán para responder a tu mensaje.",
-    "website": "Sitio web"
+    "website": "Sitio web",
+    "copied": "Correo copiado",
+    "copyFail": "No se pudo copiar el correo",
+    "copyEmail": "Copiar correo",
+    "topicLabel": "¿Qué te trae por aquí?",
+    "topics": {
+      "job": "Oferta laboral",
+      "freelance": "Proyecto freelance",
+      "collab": "Colaboración",
+      "other": "Otra consulta"
+    }
   },
   "projects": {
     "seoTitle": "Proyectos — pepedev",

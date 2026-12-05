@@ -72,10 +72,10 @@
       "fieldsNeedAttention": "{n} field needs attention. | {n} fields need attention."
     },
     "headline": "LET'S TALK",
-    "title": "Got a project in mind?",
-    "description": "Tell me your idea, a collaboration proposal or any question. I'm keeping an eye on messages and will reply as soon as I can.",
-    "cardTitle": "Let's talk about your idea",
-    "cardText": "If you want to build an application, need help with an API or want to collaborate on a project, you can write to me through this form.",
+    "title": "Let's work together?",
+    "description": "If you're looking to add a developer to your team, have a project, or want to see more of my work, write to me. I reply as soon as I can.",
+    "cardTitle": "Open to new opportunities",
+    "cardText": "Job offers, freelance projects or collaborations: use the form or reach me directly. You can also download my CV here.",
     "findMe": "You can also find me on",
     "formTitle": "Send me a message",
     "required": "Marked fields are required.",
@@ -90,7 +90,17 @@
     "messagePh": "Tell me the details of your proposal...",
     "send": "Send message",
     "privacy": "Your data will only be used to reply to your message.",
-    "website": "Website"
+    "website": "Website",
+    "copied": "Email copied",
+    "copyFail": "Couldn't copy the email",
+    "copyEmail": "Copy email",
+    "topicLabel": "What brings you here?",
+    "topics": {
+      "job": "Job offer",
+      "freelance": "Freelance project",
+      "collab": "Collaboration",
+      "other": "Other inquiry"
+    }
   },
   "projects": {
     "seoTitle": "Projects — pepedev",

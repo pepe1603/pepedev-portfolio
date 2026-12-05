@@ -9,6 +9,11 @@ interface ContactLink {
 
 interface Props {
   links?: ContactLink[]
+  /** Correo público: se muestra con botón de copiar y enlace mailto. */
+  email?: string
+  location?: string
+  /** Enlace al CV en el idioma activo; sin él no se pinta el botón. */
+  cvUrl?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -44,6 +49,31 @@ const state = reactive<State>({
   website: ''
 })
 
+// Motivo de contacto: rellena el asunto para quien llega con prisa (reclutadores, sobre todo).
+// El asunto sigue siendo editable; solo se reemplaza si está vacío o es el de otro motivo.
+const topics = ['job', 'freelance', 'collab', 'other'] as const
+const topic = ref<(typeof topics)[number] | null>(null)
+
+function pickTopic(next: (typeof topics)[number]) {
+  const previous = topic.value ? t(`contact.topics.${topic.value}`) : null
+  if (!state.subject || state.subject === previous) {
+    state.subject = t(`contact.topics.${next}`)
+  }
+  topic.value = next
+}
+
+async function copyEmail() {
+  if (!props.email) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(props.email)
+    toast.add({ title: t('contact.copied'), icon: 'i-lucide-circle-check', color: 'success' })
+  } catch {
+    toast.add({ title: t('contact.copyFail'), icon: 'i-lucide-circle-x', color: 'error' })
+  }
+}
+
 const form = useTemplateRef('form')
 const isSending = ref(false)
 
@@ -68,6 +98,7 @@ async function onSubmit({ data }: { data: State }) {
       website: ''
     })
 
+    topic.value = null
     form.value?.clear()
   } catch (error) {
     const problem = error instanceof ApiError ? error.problem : null
@@ -131,7 +162,7 @@ function onError({ errors }: {
     class="scroll-mt-24"
   >
     <div class="grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
-      <!-- Presentación y enlaces configurables -->
+      <!-- Contacto directo: lo primero que busca quien llega con una oferta o con prisa -->
       <div class="flex flex-col gap-6">
         <UCard>
           <div class="flex items-start gap-4">
@@ -140,7 +171,7 @@ function onError({ errors }: {
                      rounded-xl bg-primary/10 text-primary"
             >
               <UIcon
-                name="i-lucide-message-circle"
+                name="i-lucide-handshake"
                 class="size-6"
               />
             </div>
@@ -156,6 +187,53 @@ function onError({ errors }: {
             </div>
           </div>
         </UCard>
+
+        <div class="space-y-3">
+          <UButton
+            v-if="props.cvUrl"
+            :href="props.cvUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            :label="t('profile.downloadCv')"
+            icon="i-lucide-file-down"
+            trailing-icon="i-lucide-arrow-up-right"
+            size="lg"
+            block
+            class="justify-start"
+          />
+
+          <div
+            v-if="props.email"
+            class="flex items-center gap-2"
+          >
+            <UButton
+              :to="`mailto:${props.email}`"
+              :label="props.email"
+              icon="i-lucide-mail"
+              color="neutral"
+              variant="outline"
+              class="min-w-0 flex-1 justify-start"
+            />
+            <UButton
+              icon="i-lucide-copy"
+              color="neutral"
+              variant="subtle"
+              :aria-label="t('contact.copyEmail')"
+              @click="copyEmail"
+            />
+          </div>
+
+          <p
+            v-if="props.location"
+            class="flex items-center gap-2 px-1 text-sm text-muted"
+          >
+            <UIcon
+              name="i-lucide-map-pin"
+              class="size-4 shrink-0"
+            />
+            {{ props.location }}
+          </p>
+        </div>
 
         <div
           v-if="props.links.length"
@@ -246,6 +324,26 @@ function onError({ errors }: {
                 class="w-full"
               />
             </UFormField>
+          </div>
+
+          <div
+            class="flex flex-col gap-2"
+            role="group"
+            :aria-label="t('contact.topicLabel')"
+          >
+            <span class="text-sm font-medium text-highlighted">{{ t('contact.topicLabel') }}</span>
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                v-for="key in topics"
+                :key="key"
+                :label="t(`contact.topics.${key}`)"
+                size="sm"
+                color="neutral"
+                :variant="topic === key ? 'solid' : 'outline'"
+                :aria-pressed="topic === key"
+                @click="pickTopic(key)"
+              />
+            </div>
           </div>
 
           <UFormField
