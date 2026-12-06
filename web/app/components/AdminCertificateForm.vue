@@ -36,6 +36,11 @@ const { notify } = useAppNotify()
 
 const isEdit = computed(() => !!props.certificate)
 
+// Última versión guardada: el baseline de «cambios sin guardar». Se actualiza con
+// la respuesta del PUT; si no, tras guardar seguiría marcando cambios.
+const saved = ref<AdminCertificate | null>(props.certificate ?? null)
+const saving = ref(false)
+
 // El tipo es un enum de Java: se pinta como select, nunca como texto libre,
 // porque un valor distinto de CERTIFICATE|COURSE daría 400 en la API.
 const kindOptions = [
@@ -213,7 +218,7 @@ const { hayCambios, claseCambio, textoCambios, listaCambios } = useCambiosSinGua
         etiqueta,
         actual: () => normalizarValor(toBody()[campo as keyof CertificateRequest]),
         guardado: () => normalizarValor(
-          props.certificate ? bodyFrom(props.certificate)[campo as keyof CertificateRequest] : null
+          saved.value ? bodyFrom(saved.value)[campo as keyof CertificateRequest] : null
         )
       }
     ])
@@ -221,9 +226,11 @@ const { hayCambios, claseCambio, textoCambios, listaCambios } = useCambiosSinGua
   () => isEdit.value
 )
 
+useAvisoSalida(hayCambios)
+
 /** Vuelve el formulario al último estado guardado. No toca el servidor. */
 function descartarCambios() {
-  if (props.certificate) fillFrom(props.certificate)
+  if (saved.value) fillFrom(saved.value)
   alert.value = ''
 }
 
@@ -231,12 +238,14 @@ function descartarCambios() {
 // SUBMIT
 // ---------------------------------------------------------------------------
 async function onSubmit(_event: FormSubmitEvent<Schema>) {
+  if (saving.value) return
   alert.value = ''
   const body = toBody()
+  saving.value = true
 
   try {
-    if (isEdit.value && props.certificate) {
-      await api.put<AdminCertificate>(`/certificates/${props.certificate.id}`, body)
+    if (isEdit.value && saved.value) {
+      saved.value = await api.put<AdminCertificate>(`/certificates/${saved.value.id}`, body)
       notify('Cambios guardados', 'success')
       return
     }
@@ -257,6 +266,8 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
     if (fieldErrors.length) {
       formRef.value?.setErrors(fieldErrors)
     }
+  } finally {
+    saving.value = false
   }
 }
 
@@ -316,12 +327,20 @@ async function uploadImage(event: Event) {
     />
 
     <!-- Barra de estado: qué va a cambiar y el Guardar, siempre a la vista.
-         Solo en edición: al crear no hay "cambios sin guardar" que contar. -->
+         Al crear solo muestra Cancelar y Crear: no hay cambios que contar. -->
     <div
-      v-if="isEdit"
       class="bg-default/90 supports-backdrop-blur:bg-default/70 sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg px-1 py-2 backdrop-blur"
     >
-      <div class="flex items-center gap-2">
+      <p
+        v-if="!isEdit"
+        class="text-muted text-sm"
+      >
+        Nuevo certificado
+      </p>
+      <div
+        v-else
+        class="flex min-w-0 flex-1 items-center gap-2"
+      >
         <UBadge
           v-if="hayCambios"
           color="warning"
@@ -340,12 +359,33 @@ async function uploadImage(event: Event) {
         </UBadge>
         <span
           v-if="hayCambios"
-          class="text-muted hidden text-xs sm:inline"
+          class="text-muted hidden min-w-0 truncate text-xs sm:inline"
+          :title="listaCambios"
         >
           {{ listaCambios }}
         </span>
       </div>
-      <div class="flex gap-2">
+      <div
+        v-if="!isEdit"
+        class="flex gap-2"
+      >
+        <UButton
+          label="Cancelar"
+          color="neutral"
+          variant="ghost"
+          @click="navigateTo('/admin/certificados')"
+        />
+        <UButton
+          label="Crear certificado"
+          icon="i-lucide-plus"
+          type="submit"
+          :loading="saving"
+        />
+      </div>
+      <div
+        v-else
+        class="flex gap-2"
+      >
         <UButton
           v-if="hayCambios"
           label="Descartar"
@@ -358,6 +398,7 @@ async function uploadImage(event: Event) {
           label="Guardar"
           icon="i-lucide-save"
           type="submit"
+          :loading="saving"
           :disabled="!hayCambios"
         />
       </div>
@@ -574,30 +615,5 @@ async function uploadImage(event: Event) {
         class="mt-4"
       />
     </UCard>
-
-    <!-- ACCIONES -->
-    <div class="flex flex-wrap justify-end gap-2">
-      <UButton
-        label="Cancelar"
-        color="neutral"
-        variant="soft"
-        @click="navigateTo('/admin/certificados')"
-      />
-      <UButton
-        v-if="isEdit"
-        label="Descartar"
-        icon="i-lucide-undo-2"
-        color="neutral"
-        variant="soft"
-        :disabled="!hayCambios"
-        @click="descartarCambios"
-      />
-      <UButton
-        type="submit"
-        :label="isEdit ? 'Guardar cambios' : 'Crear certificado'"
-        :icon="isEdit ? 'i-lucide-save' : 'i-lucide-plus'"
-        :disabled="isEdit && !hayCambios"
-      />
-    </div>
   </UForm>
 </template>
