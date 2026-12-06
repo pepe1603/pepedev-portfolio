@@ -32,7 +32,7 @@ useSeoMeta({ title: 'Ajustes · Admin' })
 const api = useAdminApi()
 const authApi = useAuthApi()
 const { notify } = useAppNotify()
-const { user } = useUserSession()
+const { user, fetch: fetchSession } = useUserSession()
 
 // El email de la propia cuenta, para mandarle el correo de recuperación.
 // Va por el BFF /api/auth/me (claim de la cookie), no por Spring.
@@ -76,6 +76,13 @@ const otpLoadErrorMessage = computed(
 // El servidor solo permite activarlo si puede enviar códigos (flag + remitente).
 // Apagarlo siempre se permite, para no dejar un switch atascado en "on".
 const otpAvailable = computed(() => otp.value?.available ?? false)
+
+// Etiqueta de estado: lo que de verdad ocurre al entrar, no solo la preferencia.
+const otpBadge = computed<{ label: string, color: 'success' | 'warning' | 'neutral' }>(() => {
+  if (otpEnabled.value && otpAvailable.value) return { label: 'Activo', color: 'success' }
+  if (otpEnabled.value) return { label: 'Activo, sin envío', color: 'warning' }
+  return { label: 'Desactivado', color: 'neutral' }
+})
 
 const otpPasswordOpen = ref(false)
 const otpPassword = ref('')
@@ -209,6 +216,103 @@ async function confirmLogoutAll() {
 }
 
 // ---------------------------------------------------------------------------
+// CUENTA: cambiar contraseña y email
+//
+// APP_ADMIN_EMAIL y APP_ADMIN_SECRET del .env solo siembran la cuenta la primera
+// vez; después se cambian aquí. Los errores de la API vienen como 400/409/429,
+// nunca 401 (useAdminApi lo leería como "sesión caducada").
+// ---------------------------------------------------------------------------
+const passwordOpen = ref(false)
+const passwordSaving = ref(false)
+const passwordForm = reactive({ current: '', next: '', repeat: '' })
+const passwordMismatch = computed(() => passwordForm.repeat !== '' && passwordForm.next !== passwordForm.repeat)
+const passwordValid = computed(() =>
+  !!passwordForm.current
+  && passwordForm.next.length >= 8
+  && passwordForm.next.length <= 72
+  && passwordForm.next === passwordForm.repeat
+)
+
+function openPassword() {
+  Object.assign(passwordForm, { current: '', next: '', repeat: '' })
+  passwordOpen.value = true
+}
+
+async function savePassword() {
+  if (!passwordValid.value || passwordSaving.value) return
+  passwordSaving.value = true
+  try {
+    await api.patch('/account/password', {
+      currentPassword: passwordForm.current,
+      newPassword: passwordForm.next
+    })
+    passwordOpen.value = false
+    notify('Contraseña cambiada. Se han cerrado las demás sesiones.', 'success')
+    await refreshSessions()
+  } catch (error) {
+    const apiError = toApiError(error)
+    notify(apiError.problem.detail || apiError.message, 'error')
+  } finally {
+    passwordSaving.value = false
+  }
+}
+
+const emailOpen = ref(false)
+const emailStep = ref<'form' | 'code'>('form')
+const emailSaving = ref(false)
+const emailForm = reactive({ newEmail: '', password: '', code: '' })
+const emailChallenge = ref('')
+const emailFormValid = computed(() => /^\S+@\S+\.\S+$/.test(emailForm.newEmail.trim()) && !!emailForm.password)
+
+function openEmail() {
+  Object.assign(emailForm, { newEmail: '', password: '', code: '' })
+  emailChallenge.value = ''
+  emailStep.value = 'form'
+  emailOpen.value = true
+}
+
+async function requestEmailCode() {
+  if (!emailFormValid.value || emailSaving.value) return
+  emailSaving.value = true
+  try {
+    const result = await api.post<{ challengeId: string }>('/account/email/request', {
+      currentPassword: emailForm.password,
+      newEmail: emailForm.newEmail.trim()
+    })
+    emailChallenge.value = result.challengeId
+    emailStep.value = 'code'
+  } catch (error) {
+    const apiError = toApiError(error)
+    notify(apiError.problem.detail || apiError.message, 'error')
+  } finally {
+    emailSaving.value = false
+  }
+}
+
+async function confirmEmail() {
+  if (emailForm.code.trim().length < 6 || emailSaving.value) return
+  emailSaving.value = true
+  try {
+    await api.post('/account/email/confirm', {
+      challengeId: emailChallenge.value,
+      code: emailForm.code.trim()
+    })
+  } catch (error) {
+    const apiError = toApiError(error)
+    notify(apiError.problem.detail || apiError.message, 'error')
+    emailSaving.value = false
+    return
+  }
+  // El email cambió y la API cerró TODAS las sesiones (el token lleva el email):
+  // se limpia la sesión local y se vuelve a entrar con el email nuevo.
+  emailOpen.value = false
+  await authApi.logout().catch(() => undefined)
+  await fetchSession()
+  notify('Email cambiado. Entra de nuevo con el email nuevo.', 'success')
+  await navigateTo('/login')
+}
+
+// ---------------------------------------------------------------------------
 // CONTRASEÑA
 //
 // Solo se pide el correo, que es el de la propia cuenta. El envío es un
@@ -299,32 +403,103 @@ async function sendResetEmail() {
             <!-- Interruptor de OTP -->
             <div
               v-else
-              class="flex items-start justify-between gap-4"
+              class="flex flex-col gap-4"
             >
-              <div class="flex flex-col gap-1">
-                <p class="font-medium text-highlighted">
-                  Segundo factor por email
-                </p>
-                <p class="text-muted text-sm">
-                  Al iniciar sesión, además de la contraseña se pedirá un código enviado por email.
-                </p>
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex min-w-0 flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="font-medium text-highlighted">
+                      Segundo factor por email
+                    </p>
+                    <UBadge
+                      :color="otpBadge.color"
+                      variant="subtle"
+                      size="sm"
+                    >
+                      {{ otpBadge.label }}
+                    </UBadge>
+                  </div>
+                  <p class="text-muted text-sm">
+                    Al iniciar sesión, además de la contraseña se pide un código de 6 dígitos que se envía a
+                    <span class="break-all font-medium text-highlighted">{{ ownEmail }}</span>.
+                  </p>
+                </div>
+                <USwitch
+                  :model-value="otpEnabled"
+                  :loading="otpSaving"
+                  :disabled="otpSaving || (!otpAvailable && !otpEnabled)"
+                  aria-label="Activar segundo factor por email"
+                  @update:model-value="toggleOtp"
+                />
               </div>
-              <USwitch
-                :model-value="otpEnabled"
-                :loading="otpSaving"
-                :disabled="otpSaving || (!otpAvailable && !otpEnabled)"
-                aria-label="Activar segundo factor por email"
-                @update:model-value="toggleOtp"
-              />
-            </div>
 
-            <template #footer>
-              <p class="text-muted text-xs">
-                {{ otpAvailable
-                  ? 'Es tu preferencia de cuenta. Para desactivarlo se te pedirá tu contraseña.'
-                  : 'El servidor no puede enviar códigos ahora (segundo factor desactivado o sin remitente de correo), por eso no se puede activar.' }}
-              </p>
-            </template>
+              <!-- Preferencia activa pero sin envío: el interruptor miente si no se avisa. -->
+              <UAlert
+                v-if="otpEnabled && !otpAvailable"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-triangle-alert"
+                title="Ahora mismo se entra solo con la contraseña"
+                description="Tienes el segundo factor activado, pero el servidor no puede enviar códigos (APP_AUTH_OTP_ENABLED apagado o APP_CONTACT_FROM_EMAIL vacío), así que el login no lo pide. Volverá a pedirse cuando se restablezca el envío."
+              />
+
+              <!-- No se puede activar: se dice qué falta, no solo que no se puede. -->
+              <UAlert
+                v-else-if="!otpEnabled && !otpAvailable"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-info"
+                title="No se puede activar todavía"
+                description="Faltan dos cosas en la configuración de la API: APP_AUTH_OTP_ENABLED=true y un remitente en APP_CONTACT_FROM_EMAIL (con el SMTP configurado). Cámbialas y reinicia la API."
+              />
+
+              <!-- Antes de activar: el riesgo real es quedarse fuera. -->
+              <UAlert
+                v-else-if="!otpEnabled"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-triangle-alert"
+                title="Antes de activarlo, comprueba que recibes el correo"
+              >
+                <template #description>
+                  <ul class="mt-1 list-disc space-y-1 ps-4">
+                    <li>
+                      El código va a <strong>{{ ownEmail }}</strong>. Si no puedes leer ese buzón, no podrás entrar.
+                    </li>
+                    <li>
+                      La API solo registra en su log los fallos de envío: si el SMTP falla, el login seguirá
+                      pidiendo un código que no llega.
+                    </li>
+                    <li>
+                      Mantén esta sesión abierta mientras lo pruebas, en otra ventana privada, para poder
+                      desactivarlo si algo falla.
+                    </li>
+                  </ul>
+                </template>
+              </UAlert>
+
+              <!-- Activo y funcionando: cómo es el flujo y qué hacer si falla. -->
+              <UAlert
+                v-else
+                color="info"
+                variant="subtle"
+                icon="i-lucide-shield-check"
+                title="Así funciona el acceso con código"
+              >
+                <template #description>
+                  <ul class="mt-1 list-disc space-y-1 ps-4">
+                    <li>El código caduca a los 5 minutos y se pueden hacer 5 intentos; después hay que empezar el login otra vez.</li>
+                    <li>«Reenviar» se puede pedir cada 30 segundos y anula el código anterior; no alarga los 5 minutos.</li>
+                    <li>Desactivarlo desde aquí pide tu contraseña.</li>
+                    <li>
+                      <strong>Si dejas de recibir códigos y no puedes entrar:</strong> pon
+                      <code>APP_AUTH_OTP_ENABLED=false</code> en la API y reiníciala. El login volverá a pedir solo la
+                      contraseña.
+                    </li>
+                  </ul>
+                </template>
+              </UAlert>
+            </div>
           </UCard>
         </section>
 
@@ -537,45 +712,254 @@ async function sendResetEmail() {
           </div>
         </section>
 
-        <!-- ============================ CONTRASEÑA ============================ -->
+        <!-- ============================ CUENTA ============================ -->
         <section class="flex flex-col gap-3">
           <div>
             <h2 class="font-semibold text-highlighted">
-              Contraseña
+              Cuenta
             </h2>
             <p class="text-muted text-sm">
-              Cambiar la contraseña se hace por email, con un enlace de un solo uso.
+              Email y contraseña de acceso al panel.
             </p>
           </div>
 
+          <UAlert
+            color="info"
+            variant="subtle"
+            icon="i-lucide-info"
+            title="El .env solo crea la cuenta la primera vez"
+            description="APP_ADMIN_EMAIL y APP_ADMIN_SECRET se usan únicamente cuando no hay ningún usuario. Cambiarlos después no tiene efecto: se cambian aquí."
+          />
+
           <UCard>
             <div class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-              <p class="text-muted text-sm">
-                Te enviaremos un enlace a
-                <span class="font-medium text-highlighted">{{ ownEmail }}</span>
-                para elegir una contraseña nueva.
-              </p>
+              <div class="min-w-0">
+                <p class="font-medium text-highlighted">
+                  Email de acceso
+                </p>
+                <p class="text-muted text-sm">
+                  <span class="break-all font-medium text-highlighted">{{ ownEmail }}</span>
+                  · recibe el código del segundo factor y el correo de recuperación.
+                </p>
+              </div>
               <UButton
-                label="Enviar enlace"
-                icon="i-lucide-mail"
-                :loading="resetSending"
-                :disabled="!ownEmail || resetSending"
-                @click="sendResetEmail"
+                label="Cambiar email"
+                icon="i-lucide-at-sign"
+                color="neutral"
+                variant="soft"
+                @click="openEmail"
+              />
+            </div>
+          </UCard>
+
+          <UCard>
+            <div class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <div class="min-w-0">
+                <p class="font-medium text-highlighted">
+                  Contraseña
+                </p>
+                <p class="text-muted text-sm">
+                  Al cambiarla se cierran las demás sesiones y se mantiene esta.
+                </p>
+              </div>
+              <UButton
+                label="Cambiar contraseña"
+                icon="i-lucide-key-round"
+                color="neutral"
+                variant="soft"
+                @click="openPassword"
               />
             </div>
 
-            <template
-              v-if="resetSent"
-              #footer
-            >
-              <p class="text-muted text-xs">
-                Si el correo existe, recibirás el enlace en unos minutos. Revisa también la carpeta de spam. Por
-                seguridad no se confirma si la cuenta está registrada.
+            <template #footer>
+              <div class="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+                <p class="text-muted text-xs">
+                  ¿No recuerdas la actual? Te enviamos un enlace a {{ ownEmail }} para elegir una nueva.
+                </p>
+                <UButton
+                  label="Enviar enlace"
+                  icon="i-lucide-mail"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :loading="resetSending"
+                  :disabled="!ownEmail || resetSending"
+                  @click="sendResetEmail"
+                />
+              </div>
+              <p
+                v-if="resetSent"
+                class="text-muted mt-2 text-xs"
+              >
+                Si el correo existe, recibirás el enlace en unos minutos. Revisa también la carpeta de spam.
               </p>
             </template>
           </UCard>
         </section>
       </div>
+
+      <!-- ================= MODAL: cambiar contraseña ================= -->
+      <UModal
+        v-model:open="passwordOpen"
+        title="Cambiar contraseña"
+        :dismissible="!passwordSaving"
+        :close="!passwordSaving"
+      >
+        <template #body>
+          <form
+            class="flex flex-col gap-4"
+            @submit.prevent="savePassword"
+          >
+            <UFormField label="Contraseña actual">
+              <UInput
+                v-model="passwordForm.current"
+                type="password"
+                autocomplete="current-password"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              label="Contraseña nueva"
+              description="Entre 8 y 72 caracteres."
+              :error="passwordForm.next && passwordForm.next.length < 8 ? 'Mínimo 8 caracteres' : undefined"
+            >
+              <UInput
+                v-model="passwordForm.next"
+                type="password"
+                autocomplete="new-password"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              label="Repite la contraseña nueva"
+              :error="passwordMismatch ? 'No coincide' : undefined"
+            >
+              <UInput
+                v-model="passwordForm.repeat"
+                type="password"
+                autocomplete="new-password"
+                class="w-full"
+              />
+            </UFormField>
+          </form>
+        </template>
+
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              label="Cancelar"
+              color="neutral"
+              variant="soft"
+              :disabled="passwordSaving"
+              @click="passwordOpen = false"
+            />
+            <UButton
+              label="Cambiar contraseña"
+              :loading="passwordSaving"
+              :disabled="!passwordValid"
+              @click="savePassword"
+            />
+          </div>
+        </template>
+      </UModal>
+
+      <!-- ================= MODAL: cambiar email (2 pasos) ================= -->
+      <UModal
+        v-model:open="emailOpen"
+        title="Cambiar email de acceso"
+        :dismissible="!emailSaving"
+        :close="!emailSaving"
+      >
+        <template #body>
+          <form
+            v-if="emailStep === 'form'"
+            class="flex flex-col gap-4"
+            @submit.prevent="requestEmailCode"
+          >
+            <UAlert
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-triangle-alert"
+              title="Comprueba que controlas el email nuevo"
+              description="Te enviaremos un código a esa dirección y el cambio no se aplica hasta confirmarlo. Al terminar se cierran todas las sesiones, también esta, y entrarás con el email nuevo."
+            />
+            <UFormField label="Email nuevo">
+              <UInput
+                v-model="emailForm.newEmail"
+                type="email"
+                autocomplete="email"
+                class="w-full"
+                placeholder="nuevo@dominio.com"
+              />
+            </UFormField>
+            <UFormField label="Contraseña actual">
+              <UInput
+                v-model="emailForm.password"
+                type="password"
+                autocomplete="current-password"
+                class="w-full"
+              />
+            </UFormField>
+          </form>
+
+          <form
+            v-else
+            class="flex flex-col gap-4"
+            @submit.prevent="confirmEmail"
+          >
+            <p class="text-muted text-sm">
+              Hemos enviado un código de 6 dígitos a
+              <span class="break-all font-medium text-highlighted">{{ emailForm.newEmail.trim() }}</span>.
+              Caduca en unos minutos.
+            </p>
+            <UFormField label="Código">
+              <UInput
+                v-model="emailForm.code"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                class="w-full"
+                placeholder="123456"
+              />
+            </UFormField>
+          </form>
+        </template>
+
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              v-if="emailStep === 'code'"
+              label="Volver"
+              color="neutral"
+              variant="ghost"
+              :disabled="emailSaving"
+              @click="emailStep = 'form'"
+            />
+            <UButton
+              label="Cancelar"
+              color="neutral"
+              variant="soft"
+              :disabled="emailSaving"
+              @click="emailOpen = false"
+            />
+            <UButton
+              v-if="emailStep === 'form'"
+              label="Enviar código"
+              icon="i-lucide-send"
+              :loading="emailSaving"
+              :disabled="!emailFormValid"
+              @click="requestEmailCode"
+            />
+            <UButton
+              v-else
+              label="Confirmar y cerrar sesión"
+              :loading="emailSaving"
+              :disabled="emailForm.code.trim().length < 6"
+              @click="confirmEmail"
+            />
+          </div>
+        </template>
+      </UModal>
 
       <!-- ================= MODAL: confirmar contraseña para desactivar el OTP ================= -->
       <UModal
