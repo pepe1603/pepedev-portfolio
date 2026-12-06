@@ -27,6 +27,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { AuthSession } from '#shared/types/auth'
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Ajustes · Admin' })
 
 const api = useAdminApi()
 const authApi = useAuthApi()

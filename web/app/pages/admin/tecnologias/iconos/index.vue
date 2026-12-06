@@ -24,6 +24,7 @@ import type { TableColumn } from '@nuxt/ui'
 import { TECH_ICON_MAP, TECH_ICON_FALLBACK, CATEGORY_ICON_FALLBACK, techIcon, categoryIcon } from '~/utils/techIcons'
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Iconos · Admin' })
 
 const api = useAdminApi()
 
@@ -190,6 +191,8 @@ const catalogColumns: TableColumn<{ name: string, icon: string }>[] = [
           <ColorModeToggle />
           <UButton
             label="Actualizar"
+            aria-label="Actualizar"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-refresh-cw"
             color="neutral"
             variant="soft"

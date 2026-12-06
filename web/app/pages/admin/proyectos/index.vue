@@ -7,6 +7,7 @@ import { CARD_INTERACTIVA } from '~/utils/cardStyles'
 const { getTechIcon } = useTechIcons()
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Proyectos · Admin' })
 
 const api = useAdminApi()
 const { notify } = useAppNotify()
@@ -189,6 +190,8 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
           <ColorModeToggle />
           <UButton
             label="Nuevo proyecto"
+            aria-label="Nuevo proyecto"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-plus"
             to="/admin/proyectos/nuevo"
           />
@@ -323,7 +326,7 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
              estrechas el menu de acciones quedaba fuera de vista. Se usa lg
              (1024 px) y no sm porque el corte de 640 px seguiria dejando la
              tabla apretada entre 640 y 735 px. -->
-        <div class="flex flex-col gap-3 lg:hidden">
+        <div class="flex flex-col gap-3 xl:hidden">
           <UCard
             v-for="project in visibleProjects"
             :key="project.id"
@@ -464,7 +467,7 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
         </div>
 
         <UTable
-          class="hidden rounded-xl border border-default lg:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
+          class="hidden rounded-xl border border-default xl:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
           :data="visibleProjects"
           :columns="columns"
           aria-label="Listado de proyectos"

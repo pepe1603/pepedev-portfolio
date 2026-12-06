@@ -4,6 +4,7 @@ import { toApiError, unwrapApiError } from '~/composables/useApi'
 import { CARD_INTERACTIVA } from '~/utils/cardStyles'
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Mensajes · Admin' })
 
 const api = useAdminApi()
 const { notify } = useAppNotify()
@@ -302,7 +303,7 @@ function rowActions(message: AdminMessage): DropdownMenuItem[][] {
         <!-- Tarjetas por debajo de lg: la tabla mide ~820 px y en pantallas
              estrechas el menu de acciones quedaba fuera de vista. La tarjeta
              entera abre la ficha (igual que la fila), salvo el menu. -->
-        <div class="flex flex-col gap-3 lg:hidden">
+        <div class="flex flex-col gap-3 xl:hidden">
           <UCard
             v-for="message in messages"
             :key="message.id"
@@ -372,7 +373,7 @@ function rowActions(message: AdminMessage): DropdownMenuItem[][] {
         </div>
 
         <UTable
-          class="hidden rounded-xl border border-default lg:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
+          class="hidden rounded-xl border border-default xl:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
           :data="messages"
           :columns="columns"
           :on-select="(event, row) => openDetail(row.original)"
