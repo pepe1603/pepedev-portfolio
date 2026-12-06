@@ -15,6 +15,15 @@ export default defineAppConfig({
       primary: 'red',
       secondary: 'zinc',
       neutral: 'zinc'
+    },
+    // El body del panel es flex-col con scroll. UAlert y UCard llevan
+    // overflow-hidden, así que su min-height automático es 0 y, si el contenido
+    // pasa de alto, se COMPRIMÍAN recortando su texto en vez de dejar que el body
+    // hiciera scroll. Los hijos directos no se encogen.
+    dashboardPanel: {
+      slots: {
+        body: '*:shrink-0'
+      }
     }
   }
 })

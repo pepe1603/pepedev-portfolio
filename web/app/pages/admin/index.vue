@@ -16,8 +16,10 @@ import { CARD_FOCO, CARD_INTERACTIVA } from '~/utils/cardStyles'
 // reenvía las cookies en SSR y llegaríamos al proxy sin sesión.
 // ======================================================================
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Dashboard · Admin' })
 
 const api = useAdminApi()
+const { count: unreadShared } = useUnreadMessages()
 
 // Solo se leen los skills del perfil aquí, pero el tipo es el de la entidad
 // entera (utils/adminTypes.ts), que es el que devuelve la API.
@@ -37,6 +39,8 @@ const { data, status, error, refresh } = await useAsyncData(
       api.get<DashboardData['unread']>('/messages/unread-count'),
       api.get<AdminProfile>('/profile')
     ])
+    // El badge del sidebar y la tarjeta leen el mismo dato: se sincronizan aquí.
+    unreadShared.value = unread.count
     return { projects, certificates, unread, profile }
   },
   { server: false }
@@ -118,6 +122,13 @@ const recentProjects = computed(() =>
 
         <template #right>
           <ColorModeToggle />
+          <!-- En móvil solo el icono: el texto no cabe junto al toggle de tema. -->
+          <UButton
+            icon="i-lucide-plus"
+            aria-label="Nuevo proyecto"
+            class="sm:hidden"
+            to="/admin/proyectos/nuevo"
+          />
           <UButton
             label="Nuevo proyecto"
             icon="i-lucide-plus"
@@ -136,7 +147,7 @@ const recentProjects = computed(() =>
       <!-- Cargando. -->
       <div
         v-if="status === 'pending'"
-        class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4"
         aria-hidden="true"
       >
         <USkeleton
@@ -171,14 +182,14 @@ const recentProjects = computed(() =>
       </UCard>
 
       <template v-else>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4">
           <NuxtLink
             v-for="stat in stats"
             :key="stat.label"
             :to="stat.to"
             class="block"
             :class="CARD_FOCO"
-            :aria-label="stat.label"
+            :aria-label="`${stat.label}: ${stat.value}, ${stat.hint}`"
           >
             <UCard
               :ui="{

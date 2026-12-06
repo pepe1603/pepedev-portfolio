@@ -149,6 +149,8 @@ const userInitials = computed(() => (user.value?.email?.[0] ?? 'A').toUpperCase(
           <UButton
             :label="collapsed ? undefined : userLabel"
             :avatar="{ text: userInitials }"
+            to="/admin/ajustes"
+            aria-label="Mi cuenta: ajustes de seguridad y sesiones"
             color="neutral"
             variant="ghost"
             class="flex-1 min-w-0"
