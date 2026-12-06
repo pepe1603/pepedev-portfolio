@@ -26,9 +26,9 @@ const statusFilter = ref<'todos' | MessageStatus>('todos')
 
 const statusOptions = [
   { label: 'Todos los mensajes', value: 'todos' },
-  { label: 'Sin leer', value: 'NEW' },
-  { label: 'Leídos', value: 'READ' },
-  { label: 'Archivados', value: 'ARCHIVED' }
+  { label: 'Sin leer', value: 'NEW', chip: { color: 'info' as const } },
+  { label: 'Leídos', value: 'READ', chip: { color: 'success' as const } },
+  { label: 'Archivados', value: 'ARCHIVED', chip: { color: 'neutral' as const } }
 ]
 
 const { data, status, error, refresh } = await useAsyncData(
@@ -308,6 +308,7 @@ function rowActions(message: AdminMessage): DropdownMenuItem[][] {
             v-for="message in messages"
             :key="message.id"
             class="cursor-pointer"
+            :class="message.status === 'NEW' ? 'border-l-4 border-l-info' : ''"
             :ui="{ root: CARD_INTERACTIVA }"
             role="button"
             tabindex="0"
@@ -326,7 +327,8 @@ function rowActions(message: AdminMessage): DropdownMenuItem[][] {
                     {{ message.name }}
                   </span>
                   <UBadge
-                    :color="message.status === 'NEW' ? 'primary' : 'neutral'"
+                    :color="messageStatusColor(message.status)"
+                    :icon="messageStatusIcon(message.status)"
                     variant="subtle"
                     size="sm"
                   >
@@ -404,7 +406,8 @@ function rowActions(message: AdminMessage): DropdownMenuItem[][] {
 
           <template #status-cell="{ row }">
             <UBadge
-              :color="row.original.status === 'NEW' ? 'primary' : 'neutral'"
+              :color="messageStatusColor(row.original.status)"
+              :icon="messageStatusIcon(row.original.status)"
               variant="subtle"
               size="sm"
             >
@@ -491,7 +494,16 @@ function rowActions(message: AdminMessage): DropdownMenuItem[][] {
                 <dt class="text-muted text-xs">
                   Estado
                 </dt>
-                <dd>{{ messageStatusLabel(selected.status) }}</dd>
+                <dd>
+                  <UBadge
+                    :color="messageStatusColor(selected.status)"
+                    :icon="messageStatusIcon(selected.status)"
+                    variant="subtle"
+                    size="sm"
+                  >
+                    {{ messageStatusLabel(selected.status) }}
+                  </UBadge>
+                </dd>
               </div>
             </dl>
 

@@ -675,9 +675,18 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
           aria-label="Listado de tecnologías"
         >
           <template #name-cell="{ row }">
-            <span class="font-medium text-highlighted">
-              {{ row.original.name }}
-            </span>
+            <div class="flex items-center gap-3">
+              <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated">
+                <UIcon
+                  :name="techIcon(row.original.name)"
+                  class="size-4"
+                  aria-hidden="true"
+                />
+              </div>
+              <span class="font-medium text-highlighted">
+                {{ row.original.name }}
+              </span>
+            </div>
           </template>
 
           <template #category-cell="{ row }">
