@@ -84,6 +84,15 @@ public class OtpService {
     }
 
     public Optional<User> verify(String challengeId, String code) {
+        return consume(challengeId, code).flatMap(userRepository::findByEmail);
+    }
+
+    /**
+     * Comprueba el código y, si es correcto, gasta el challenge y devuelve el email al que se
+     * envió. Lo usa el login (que busca al usuario con ese email) y el cambio de email (donde el
+     * email es el NUEVO y aún no pertenece a ningún usuario).
+     */
+    public Optional<String> consume(String challengeId, String code) {
         if (challengeId == null || challengeId.isBlank() || code == null || code.isBlank()) {
             return Optional.empty();
         }
@@ -98,7 +107,7 @@ public class OtpService {
             return Optional.empty();
         }
         otpChallengeStore.delete(challengeId);
-        return userRepository.findByEmail(challenge.get().email());
+        return Optional.of(challenge.get().email());
     }
 
     private String generateCode() {
