@@ -15,6 +15,8 @@ import { toApiError } from './useApi'
 /** Respuesta 202 del login cuando el OTP está activo. */
 export interface LoginChallenge {
   challengeId: string
+  /** 'totp': app autenticadora o código de recuperación; 'email': código enviado al correo. */
+  method?: 'email' | 'totp'
 }
 
 /** Login: sesión iniciada o salto a la verificación por código. */

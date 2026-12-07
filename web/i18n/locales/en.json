@@ -254,7 +254,11 @@
       "resendFailed": "Could not resend the code",
       "wrongLeft": "Wrong code. You have {n} attempt left. | Wrong code. You have {n} attempts left.",
       "exhausted": "You have used all your attempts. Sign in again to get a new code.",
-      "restart": "Sign in again"
+      "restart": "Sign in again",
+      "totpTitle": "Two-step verification",
+      "totpText": "Enter the 6-digit code from your authenticator app or one of your recovery codes.",
+      "totpLabel": "App or recovery code",
+      "totpPlaceholder": "123456 or abcde-fghij"
     },
     "recover": {
       "seoTitle": "Recover password — pepedev",

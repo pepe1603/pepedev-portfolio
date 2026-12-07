@@ -254,7 +254,11 @@
       "resendFailed": "No se pudo reenviar el código",
       "wrongLeft": "Código incorrecto. Te queda {n} intento. | Código incorrecto. Te quedan {n} intentos.",
       "exhausted": "Has agotado los intentos. Vuelve a iniciar sesión para recibir un código nuevo.",
-      "restart": "Volver a iniciar sesión"
+      "restart": "Volver a iniciar sesión",
+      "totpTitle": "Verificación en dos pasos",
+      "totpText": "Escribe el código de 6 dígitos de tu app autenticadora o uno de tus códigos de recuperación.",
+      "totpLabel": "Código de la app o de recuperación",
+      "totpPlaceholder": "123456 o abcde-fghij"
     },
     "recover": {
       "seoTitle": "Recuperar contraseña — pepedev",

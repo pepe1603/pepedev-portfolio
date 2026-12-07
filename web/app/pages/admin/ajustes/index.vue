@@ -114,6 +114,113 @@ async function saveOtp(next: boolean, currentPassword?: string) {
 }
 
 // ---------------------------------------------------------------------------
+// TOTP (app autenticadora + códigos de recuperación)
+//
+// Alta en dos pasos: contraseña -> el servidor da un secreto pendiente; código de
+// la app -> se activa y devuelve los códigos de recuperación, que solo se ven una vez.
+// ---------------------------------------------------------------------------
+const {
+  data: totp,
+  status: totpStatus,
+  error: totpError,
+  refresh: refreshTotp
+} = await useAsyncData(
+  'admin-totp',
+  () => api.get<{ enabled: boolean, recoveryCodesLeft: number }>('/totp'),
+  { server: false }
+)
+
+type TotpDialog = 'setup' | 'disable' | 'regenerate' | 'codes'
+const totpDialog = ref<TotpDialog | null>(null)
+const totpPassword = ref('')
+const totpCode = ref('')
+const totpSetup = ref<{ secret: string, otpauthUri: string } | null>(null)
+const recoveryCodes = ref<string[]>([])
+const totpBusy = ref(false)
+const totpFormError = ref('')
+
+function openTotp(dialog: TotpDialog) {
+  totpPassword.value = ''
+  totpCode.value = ''
+  totpFormError.value = ''
+  totpSetup.value = null
+  totpDialog.value = dialog
+}
+
+/** Ejecuta una llamada del TOTP mostrando el error del servidor dentro del modal. */
+async function totpRun<T>(call: () => Promise<T>): Promise<T | undefined> {
+  totpBusy.value = true
+  totpFormError.value = ''
+  try {
+    return await call()
+  } catch (error) {
+    const apiError = toApiError(error)
+    totpFormError.value = apiError.problem.detail || apiError.message
+    return undefined
+  } finally {
+    totpBusy.value = false
+  }
+}
+
+async function startTotpSetup() {
+  const result = await totpRun(() => api.post<{ secret: string, otpauthUri: string }>(
+    '/totp/setup', { currentPassword: totpPassword.value }))
+  if (result) {
+    totpSetup.value = result
+    totpPassword.value = ''
+  }
+}
+
+function showRecoveryCodes(codes: string[]) {
+  recoveryCodes.value = codes
+  totpDialog.value = 'codes'
+  refreshTotp()
+}
+
+async function confirmTotp() {
+  const result = await totpRun(() => api.post<{ codes: string[] }>('/totp/enable', { code: totpCode.value.trim() }))
+  if (result) {
+    notify('Segundo factor con app activado', 'success')
+    showRecoveryCodes(result.codes)
+  }
+}
+
+async function regenerateCodes() {
+  const result = await totpRun(() => api.post<{ codes: string[] }>(
+    '/totp/recovery-codes', { currentPassword: totpPassword.value }))
+  if (result) {
+    showRecoveryCodes(result.codes)
+  }
+}
+
+async function disableTotp() {
+  const done = await totpRun(() => api.post('/totp/disable', { currentPassword: totpPassword.value }).then(() => true))
+  if (done) {
+    totpDialog.value = null
+    notify('Segundo factor con app desactivado', 'success')
+    refreshTotp()
+  }
+}
+
+async function copyCodes() {
+  try {
+    await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
+    notify('Códigos copiados', 'success')
+  } catch {
+    notify('No se pudo copiar; cópialos a mano', 'error')
+  }
+}
+
+function downloadCodes() {
+  const url = URL.createObjectURL(new Blob([recoveryCodes.value.join('\n') + '\n'], { type: 'text/plain' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'codigos-recuperacion.txt'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+// ---------------------------------------------------------------------------
 // SESIONES
 // ---------------------------------------------------------------------------
 const {
@@ -366,6 +473,106 @@ async function sendResetEmail() {
               <span class="font-medium text-highlighted">{{ ownEmail }}</span>.
             </p>
           </div>
+
+          <!-- Segundo factor con app autenticadora (recomendado) -->
+          <UCard>
+            <div
+              v-if="totpStatus === 'pending'"
+              class="flex items-center gap-2 text-sm text-muted"
+            >
+              <UIcon
+                name="i-lucide-loader-circle"
+                class="size-4 animate-spin"
+              />
+              Cargando…
+            </div>
+
+            <UAlert
+              v-else-if="totpError"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-circle-alert"
+              title="No se pudo cargar el estado de la app autenticadora"
+            />
+
+            <div
+              v-else
+              class="flex flex-col gap-4"
+            >
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="font-medium text-highlighted">
+                      App autenticadora (TOTP)
+                    </h3>
+                    <UBadge
+                      :color="totp?.enabled ? 'success' : 'neutral'"
+                      variant="subtle"
+                    >
+                      {{ totp?.enabled ? 'Activo' : 'Desactivado' }}
+                    </UBadge>
+                    <UBadge
+                      color="primary"
+                      variant="subtle"
+                    >
+                      Recomendado
+                    </UBadge>
+                  </div>
+                  <p class="text-muted mt-1 text-sm">
+                    Un código de 6 dígitos que genera tu móvil (Google Authenticator, Aegis, 1Password…). No depende
+                    del correo, así que no te quedas fuera si el SMTP falla.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <UButton
+                    v-if="!totp?.enabled"
+                    label="Activar"
+                    icon="i-lucide-smartphone"
+                    @click="openTotp('setup')"
+                  />
+                  <template v-else>
+                    <UButton
+                      label="Códigos de recuperación"
+                      icon="i-lucide-key-round"
+                      color="neutral"
+                      variant="soft"
+                      @click="openTotp('regenerate')"
+                    />
+                    <UButton
+                      label="Desactivar"
+                      color="error"
+                      variant="soft"
+                      @click="openTotp('disable')"
+                    />
+                  </template>
+                </div>
+              </div>
+
+              <UAlert
+                v-if="totp?.enabled"
+                :color="totp.recoveryCodesLeft <= 2 ? 'warning' : 'info'"
+                variant="subtle"
+                icon="i-lucide-shield-check"
+                :title="`Te quedan ${totp.recoveryCodesLeft} códigos de recuperación`"
+              >
+                <template #description>
+                  <ul class="mt-1 list-disc space-y-1 ps-4">
+                    <li>Con el TOTP activo, el login pide la app y el código por correo deja de usarse.</li>
+                    <li>Cada código de recuperación vale una sola vez. Si pierdes el móvil, entra con uno y genera otros nuevos.</li>
+                    <li>Guárdalos fuera de este equipo (gestor de contraseñas o papel).</li>
+                  </ul>
+                </template>
+              </UAlert>
+              <UAlert
+                v-else
+                color="info"
+                variant="subtle"
+                icon="i-lucide-info"
+                title="Qué necesitas"
+                description="Una app autenticadora en el móvil y tu contraseña actual. Al activarlo verás 10 códigos de recuperación: guárdalos antes de cerrar."
+              />
+            </div>
+          </UCard>
 
           <UCard>
             <!-- Cargando el estado de OTP -->
@@ -995,6 +1202,206 @@ async function sendResetEmail() {
               :loading="otpSaving"
               :disabled="!otpPassword"
               @click="saveOtp(false, otpPassword)"
+            />
+          </div>
+        </template>
+      </UModal>
+
+      <!-- ================= MODALES: TOTP ================= -->
+      <UModal
+        :open="totpDialog === 'setup'"
+        title="Activar la app autenticadora"
+        :dismissible="!totpBusy"
+        @update:open="(open: boolean) => { if (!open) totpDialog = null }"
+      >
+        <template #body>
+          <div class="flex flex-col gap-4">
+            <template v-if="!totpSetup">
+              <p class="text-muted text-sm">
+                Confirma tu contraseña para generar la clave de tu app.
+              </p>
+              <UFormField label="Contraseña actual">
+                <UInput
+                  v-model="totpPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  class="w-full"
+                  @keydown.enter="totpPassword && startTotpSetup()"
+                />
+              </UFormField>
+            </template>
+            <template v-else>
+              <ol class="text-muted list-decimal space-y-1 ps-5 text-sm">
+                <li>En tu app autenticadora elige «Añadir cuenta» → «Introducir clave».</li>
+                <li>Escribe esta clave (tipo «Basada en tiempo»):</li>
+              </ol>
+              <code class="bg-elevated block break-all rounded-md p-3 text-center font-mono text-base tracking-wider select-all">
+                {{ totpSetup.secret }}
+              </code>
+              <UButton
+                :to="totpSetup.otpauthUri"
+                external
+                label="Abrir en la app de este dispositivo"
+                icon="i-lucide-external-link"
+                color="neutral"
+                variant="link"
+                class="self-start"
+              />
+              <UFormField label="Código de 6 dígitos que muestra la app">
+                <UInput
+                  v-model="totpCode"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  class="w-full"
+                  @keydown.enter="totpCode && confirmTotp()"
+                />
+              </UFormField>
+            </template>
+            <UAlert
+              v-if="totpFormError"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-circle-x"
+              :title="totpFormError"
+              role="alert"
+            />
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              label="Cancelar"
+              color="neutral"
+              variant="soft"
+              :disabled="totpBusy"
+              @click="totpDialog = null"
+            />
+            <UButton
+              v-if="!totpSetup"
+              label="Continuar"
+              :loading="totpBusy"
+              :disabled="!totpPassword"
+              @click="startTotpSetup"
+            />
+            <UButton
+              v-else
+              label="Activar"
+              :loading="totpBusy"
+              :disabled="totpCode.trim().length !== 6"
+              @click="confirmTotp"
+            />
+          </div>
+        </template>
+      </UModal>
+
+      <UModal
+        :open="totpDialog === 'disable' || totpDialog === 'regenerate'"
+        :title="totpDialog === 'disable' ? 'Desactivar la app autenticadora' : 'Códigos de recuperación nuevos'"
+        :dismissible="!totpBusy"
+        @update:open="(open: boolean) => { if (!open) totpDialog = null }"
+      >
+        <template #body>
+          <div class="flex flex-col gap-4">
+            <p class="text-muted text-sm">
+              {{ totpDialog === 'disable'
+                ? 'El login volverá a pedir solo la contraseña (o el código por correo, si lo tienes activo).'
+                : 'Los códigos anteriores dejarán de valer.' }}
+            </p>
+            <UFormField label="Contraseña actual">
+              <UInput
+                v-model="totpPassword"
+                type="password"
+                autocomplete="current-password"
+                class="w-full"
+                @keydown.enter="totpPassword && (totpDialog === 'disable' ? disableTotp() : regenerateCodes())"
+              />
+            </UFormField>
+            <UAlert
+              v-if="totpFormError"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-circle-x"
+              :title="totpFormError"
+              role="alert"
+            />
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              label="Cancelar"
+              color="neutral"
+              variant="soft"
+              :disabled="totpBusy"
+              @click="totpDialog = null"
+            />
+            <UButton
+              v-if="totpDialog === 'disable'"
+              label="Desactivar"
+              color="error"
+              :loading="totpBusy"
+              :disabled="!totpPassword"
+              @click="disableTotp"
+            />
+            <UButton
+              v-else
+              label="Generar códigos"
+              :loading="totpBusy"
+              :disabled="!totpPassword"
+              @click="regenerateCodes"
+            />
+          </div>
+        </template>
+      </UModal>
+
+      <UModal
+        :open="totpDialog === 'codes'"
+        title="Guarda tus códigos de recuperación"
+        :dismissible="false"
+        :close="false"
+      >
+        <template #body>
+          <div class="flex flex-col gap-4">
+            <UAlert
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-triangle-alert"
+              title="Solo se muestran ahora"
+              description="Cada código vale una vez. Si pierdes el móvil, es la única forma de entrar sin tocar la API."
+            />
+            <ul class="grid grid-cols-2 gap-2 font-mono text-sm">
+              <li
+                v-for="c in recoveryCodes"
+                :key="c"
+                class="bg-elevated rounded-md px-3 py-1.5 text-center select-all"
+              >
+                {{ c }}
+              </li>
+            </ul>
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                label="Copiar"
+                icon="i-lucide-copy"
+                color="neutral"
+                variant="soft"
+                @click="copyCodes"
+              />
+              <UButton
+                label="Descargar .txt"
+                icon="i-lucide-download"
+                color="neutral"
+                variant="soft"
+                @click="downloadCodes"
+              />
+            </div>
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end">
+            <UButton
+              label="Ya los he guardado"
+              @click="totpDialog = null; recoveryCodes = []"
             />
           </div>
         </template>

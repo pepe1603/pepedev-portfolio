@@ -31,7 +31,11 @@ const { notify } = useAppNotify()
 const challengeId = typeof route.query.challenge === 'string' ? route.query.challenge : ''
 const redirectTarget = safeRedirect(route.query.redirect)
 
+// 'totp': código de la app o de recuperación, sin reenvío por correo.
+const isTotp = route.query.method === 'totp'
+
 const code = ref<number[]>([])
+const totpCode = ref('')
 const error = ref('')
 const loading = ref(false)
 const resending = ref(false)
@@ -66,8 +70,8 @@ function wrongMessage() {
 }
 
 async function verify() {
-  const value = code.value.join('')
-  if (loading.value || value.length !== OTP_LENGTH) {
+  const value = isTotp ? totpCode.value.trim() : code.value.join('')
+  if (loading.value || (isTotp ? !value : value.length !== OTP_LENGTH)) {
     return
   }
 
@@ -89,6 +93,7 @@ async function verify() {
           : t('auth.verify.wrong')
     // El código se consume en cada intento: se limpia para el siguiente.
     code.value = []
+    totpCode.value = ''
   } finally {
     loading.value = false
   }
@@ -149,15 +154,15 @@ async function resend() {
     <template v-else>
       <div class="space-y-2 text-center">
         <UIcon
-          name="i-lucide-mail-check"
+          :name="isTotp ? 'i-lucide-smartphone' : 'i-lucide-mail-check'"
           class="text-primary mx-auto size-10"
           aria-hidden="true"
         />
         <h1 class="text-highlighted text-xl font-semibold">
-          {{ t('auth.verify.title') }}
+          {{ isTotp ? t('auth.verify.totpTitle') : t('auth.verify.title') }}
         </h1>
         <p class="text-muted text-sm">
-          {{ t('auth.verify.text') }}
+          {{ isTotp ? t('auth.verify.totpText') : t('auth.verify.text') }}
         </p>
       </div>
 
@@ -183,7 +188,19 @@ async function resend() {
         class="flex flex-col items-center gap-4"
         @submit.prevent="verify"
       >
+        <UInput
+          v-if="isTotp"
+          v-model="totpCode"
+          autofocus
+          autocomplete="one-time-code"
+          inputmode="text"
+          class="w-full"
+          :disabled="loading"
+          :placeholder="t('auth.verify.totpPlaceholder')"
+          :aria-label="t('auth.verify.totpLabel')"
+        />
         <UPinInput
+          v-else
           v-model="code"
           :length="OTP_LENGTH"
           type="number"
@@ -199,12 +216,12 @@ async function resend() {
           :label="t('auth.verify.submit')"
           block
           :loading="loading"
-          :disabled="code.join('').length !== OTP_LENGTH"
+          :disabled="isTotp ? !totpCode.trim() : code.join('').length !== OTP_LENGTH"
         />
       </form>
 
       <p
-        v-if="!locked"
+        v-if="!locked && !isTotp"
         class="text-muted text-center text-sm"
       >
         {{ t('auth.verify.noCode') }}
@@ -237,6 +254,5 @@ async function resend() {
         </ULink>
       </div>
     </template>
-
   </UPageCard>
 </template>
