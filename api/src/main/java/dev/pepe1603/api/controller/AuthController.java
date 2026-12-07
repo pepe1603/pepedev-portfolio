@@ -4,7 +4,6 @@ import dev.pepe1603.api.dto.auth.LoginRequest;
 import dev.pepe1603.api.dto.auth.MeResponse;
 import dev.pepe1603.api.dto.auth.OtpChallengeResponse;
 import dev.pepe1603.api.dto.auth.OtpLoginVerifyRequest;
-import dev.pepe1603.api.dto.auth.OtpResendRequest;
 import dev.pepe1603.api.dto.auth.PasswordResetConfirm;
 import dev.pepe1603.api.dto.auth.PasswordResetRequest;
 import dev.pepe1603.api.dto.auth.SessionResponse;
@@ -20,16 +19,13 @@ import dev.pepe1603.api.security.AccessTokenReader;
 import dev.pepe1603.api.security.AppUserDetails;
 import dev.pepe1603.api.security.JwtProperties;
 import dev.pepe1603.api.security.JwtTokenService;
-import dev.pepe1603.api.security.OtpProperties;
 import dev.pepe1603.api.security.ResetRateLimiter;
 import dev.pepe1603.api.service.AuditService;
-import dev.pepe1603.api.service.OtpService;
 import dev.pepe1603.api.service.TotpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
 import dev.pepe1603.api.exception.LoginFailedException;
 import dev.pepe1603.api.exception.LoginRateLimitedException;
-import dev.pepe1603.api.exception.OtpResendTooSoonException;
 import dev.pepe1603.api.security.LoginRateLimiter;
 import dev.pepe1603.api.security.RateLimitProperties;
 import dev.pepe1603.api.security.TokenBlacklist;
@@ -85,9 +81,7 @@ public class AuthController {
     private final AuditService auditService;
     private final PasswordResetService passwordResetService;
     private final ResetRateLimiter resetRateLimiter;
-    private final OtpService otpService;
     private final TotpService totpService;
-    private final OtpProperties otpProperties;
     private final SecurityNotificationService securityNotificationService;
     private final AccessTokenReader accessTokenReader;
     private final PasswordEncoder passwordEncoder;
@@ -96,7 +90,7 @@ public class AuthController {
             AuthSessionRepository authSessionRepository, JwtTokenService jwtTokenService, JwtProperties jwtProperties,
             RateLimitProperties rateLimitProperties, LoginRateLimiter loginRateLimiter, TokenBlacklist tokenBlacklist,
             AuditService auditService, PasswordResetService passwordResetService, ResetRateLimiter resetRateLimiter,
-            OtpService otpService, TotpService totpService, OtpProperties otpProperties,
+            TotpService totpService,
             SecurityNotificationService securityNotificationService, AccessTokenReader accessTokenReader,
             PasswordEncoder passwordEncoder) {
         this.authenticationManager = authenticationManager;
@@ -110,9 +104,7 @@ public class AuthController {
         this.auditService = auditService;
         this.passwordResetService = passwordResetService;
         this.resetRateLimiter = resetRateLimiter;
-        this.otpService = otpService;
         this.totpService = totpService;
-        this.otpProperties = otpProperties;
         this.securityNotificationService = securityNotificationService;
         this.accessTokenReader = accessTokenReader;
         this.passwordEncoder = passwordEncoder;
@@ -122,7 +114,7 @@ public class AuthController {
     @Operation(summary = "Iniciar sesión",
             description = "Valida credenciales y emite access token (body) + refresh token (cookie HttpOnly SameSite=Lax). "
                     + "Sujeto a rate limit por IP y email (429 con Retry-After). "
-                    + "Si el OTP está activo para el usuario, responde 202 con un challengeId "
+                    + "Si el usuario tiene TOTP activo, responde 202 con un challengeId (method=totp) "
                     + "y el token se obtiene en /auth/login/verify.")
     @ApiResponse(responseCode = "200", description = "Tokens emitidos",
             content = @Content(schema = @Schema(implementation = TokenResponse.class)))
@@ -151,10 +143,6 @@ public class AuthController {
                 return ResponseEntity.accepted()
                         .body(new OtpChallengeResponse(totpService.createLoginChallenge(user.getEmail()), "totp"));
             }
-            if (otpProperties.isEnabled() && Boolean.TRUE.equals(user.getOtpEnabled())) {
-                String challengeId = otpService.createChallenge(user.getEmail(), servletRequest.getLocale());
-                return ResponseEntity.accepted().body(new OtpChallengeResponse(challengeId));
-            }
             return issueSessionAndTokens(user, ip, servletRequest.getHeader(HttpHeaders.USER_AGENT),
                     servletRequest.getLocale(), response);
         } catch (BadCredentialsException e) {
@@ -164,7 +152,7 @@ public class AuthController {
     }
 
     @PostMapping("/login/verify")
-    @Operation(summary = "Verificar el código OTP del login",
+    @Operation(summary = "Verificar el código del segundo factor (app o recuperación)",
             description = "Consume el challenge de un solo uso (5 min, máx. 5 intentos) y emite los tokens. "
                     + "En este punto se registra la sesión y se actualiza last_login_at.")
     @ApiResponse(responseCode = "200", description = "Tokens emitidos",
@@ -175,9 +163,7 @@ public class AuthController {
             content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
     public ResponseEntity<TokenResponse> loginVerify(@Valid @RequestBody OtpLoginVerifyRequest request,
             HttpServletRequest servletRequest, HttpServletResponse response) {
-        User user = (totpService.isTotpChallenge(request.challengeId())
-                ? totpService.verifyLogin(request.challengeId(), request.code())
-                : otpService.verify(request.challengeId(), request.code()))
+        User user = totpService.verifyLogin(request.challengeId(), request.code())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Código de verificación inválido o caducado"));
         return issueSessionAndTokens(user, servletRequest.getRemoteAddr(),
@@ -211,32 +197,6 @@ public class AuthController {
         setRefreshCookie(response, tokens.refreshToken(), jwtProperties.refreshTtl());
         return ResponseEntity.ok(new TokenResponse(tokens.accessToken(), "Bearer",
                 jwtProperties.accessTtl().toSeconds()));
-    }
-
-    @PostMapping("/login/resend")
-    @Operation(summary = "Reenviar el código OTP del login",
-            description = "Genera un código nuevo para el challenge indicado y lo vuelve a enviar por email. "
-                    + "El código anterior deja de valer y el challenge no se alarga: el login sigue teniendo "
-                    + "5 min en total (APP_AUTH_OTP_TTL), no 5 min por reenvío. Responde 202 siempre que el "
-                    + "correo se haya encolado; el envío es best-effort, sin reintentos ni cola.")
-    @ApiResponse(responseCode = "202", description = "Reenvío encolado",
-            content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
-    @ApiResponse(responseCode = "400", description = "challengeId ausente",
-            content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
-    @ApiResponse(responseCode = "401", description = "Challenge inválido o caducado: hay que empezar el login otra vez",
-            content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
-    @ApiResponse(responseCode = "429", description = "Reenviado hace poco (Retry-After en segundos)",
-            content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
-    public ResponseEntity<Void> loginResend(@Valid @RequestBody OtpResendRequest request,
-            HttpServletRequest servletRequest) {
-        OtpService.OtpResendResult result = otpService.resend(request.challengeId(), servletRequest.getLocale());
-        if (result.status() == OtpService.OtpResendResult.Status.NOT_FOUND) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Challenge inválido o caducado");
-        }
-        if (result.status() == OtpService.OtpResendResult.Status.TOO_SOON) {
-            throw new OtpResendTooSoonException(result.retryAfterSeconds());
-        }
-        return ResponseEntity.accepted().build();
     }
 
     @PostMapping("/refresh")

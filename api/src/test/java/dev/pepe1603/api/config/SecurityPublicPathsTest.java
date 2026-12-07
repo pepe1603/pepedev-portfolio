@@ -18,7 +18,6 @@ class SecurityPublicPathsTest {
     private static final List<String> RUTAS_PUBLICAS_ESPERADAS = List.of(
             "/auth/login",
             "/auth/login/verify",
-            "/auth/login/resend",
             "/auth/refresh",
             "/auth/logout",
             "/auth/reset/request",

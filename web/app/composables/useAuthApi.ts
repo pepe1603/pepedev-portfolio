@@ -12,11 +12,11 @@
 import type { AuthUser, AuthSession } from '#shared/types/auth'
 import { toApiError } from './useApi'
 
-/** Respuesta 202 del login cuando el OTP está activo. */
+/** Respuesta 202 del login cuando el TOTP está activo. */
 export interface LoginChallenge {
   challengeId: string
-  /** 'totp': app autenticadora o código de recuperación; 'email': código enviado al correo. */
-  method?: 'email' | 'totp'
+  /** Siempre 'totp': app autenticadora o código de recuperación. */
+  method?: 'totp'
 }
 
 /** Login: sesión iniciada o salto a la verificación por código. */
@@ -47,14 +47,9 @@ export function useAuthApi() {
       return request<LoginResult>('/api/auth/login', { body: { email, password } })
     },
 
-    /** POST /api/auth/login/verify — segundo paso del OTP. */
+    /** POST /api/auth/login/verify — segundo paso: código de la app o de recuperación. */
     verifyOtp(challengeId: string, code: string) {
       return request<{ user: AuthUser }>('/api/auth/login/verify', { body: { challengeId, code } })
-    },
-
-    /** POST /api/auth/login/resend — reenvía el código del challenge actual. */
-    resendOtp(challengeId: string) {
-      return request<{ ok: true }>('/api/auth/login/resend', { body: { challengeId } })
     },
 
     /** POST /api/auth/refresh — fuerza la renovación del access token. */

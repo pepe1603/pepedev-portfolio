@@ -48,9 +48,6 @@ public class User {
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 0;
 
-    @Column(name = "otp_enabled", nullable = false)
-    private Boolean otpEnabled = Boolean.FALSE;
-
     /** Secreto TOTP cifrado (AES-GCM, base64). Con totp_enabled=false es un alta a medio confirmar. */
     @Column(name = "totp_secret")
     private String totpSecret;

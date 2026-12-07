@@ -105,9 +105,8 @@ IP afecta a cualquier email desde esa IP). `server.forward-headers-strategy: fra
 Público. Body: `{ "email": "...", "password": "..." }` (ambos obligatorios).
 - `200` → `{ "accessToken": "<jwt>", "tokenType": "Bearer", "expiresIn": 900 }`
   (Segundos) + `Set-Cookie: refresh_token=...; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=604800`.
-- `202` → `{ "challengeId": "<uuid>" }` cuando el OTP está activo para el usuario
-  (feature flag `APP_AUTH_OTP_ENABLED=true` **y** `users.otp_enabled`): no se emiten tokens
-  todavía, hay que llamar a `/auth/login/verify`.
+- `202` → `{ "challengeId": "<uuid>", "method": "totp" }` cuando el usuario tiene TOTP activo
+  (`users.totp_enabled`): no se emiten tokens todavía, hay que llamar a `/auth/login/verify`.
 - `400` validación (con `errors[]`). `401` credenciales inválidas, con `remainingAttempts`
   (intentos que quedan antes del bloqueo; el menor entre el límite por IP y por email).
   `429` rate limit con `Retry-After` = segundos reales que faltan para que caduque el bloqueo.
@@ -116,27 +115,11 @@ Público. Body: `{ "email": "...", "password": "..." }` (ambos obligatorios).
   cambia la respuesta ni puede tumbarla: es best-effort.
 
 ### POST `/auth/login/verify`
-Público. Body: `{ "challengeId": "...", "code": "123456" }`.
+Público. Body: `{ "challengeId": "...", "code": "123456" }`. El código es el de 6 dígitos de la app
+autenticadora o un código de recuperación (`abcde-fghij`, un solo uso).
 - `200` → tokens + cookie, y aquí se registra la sesión y se actualiza `last_login_at`.
 - `400` validación. `401` challenge caducado (5 min por defecto), código incorrecto o
   intentos agotados (5 por defecto, `APP_AUTH_OTP_MAX_ATTEMPTS`).
-
-### POST `/auth/login/resend`
-Público. Body: `{ "challengeId": "..." }`. Sin `code`: no hace falta, el código sigue vivo.
-Para cuando el correo no llegó o fue a spam. El idioma sale de `Accept-Language`.
-- `202` → correo reencolado. No dice si el correo llegó, solo que se ha intentado.
-- `400` sin `challengeId`. `401` challenge inválido o caducado: hay que empezar el login otra vez.
-- `429` reenviado hace poco, con `Retry-After` en segundos (30 por defecto,
-  `APP_AUTH_OTP_RESEND_COOLDOWN`).
-- El reenvío genera un **código nuevo** y el anterior deja de valer: el store solo guarda el hash,
-  y es lo que espera cualquiera que acaba de pedir un reenvío. El `challengeId` no cambia y el
-  challenge **no se alarga**: el login sigue teniendo `APP_AUTH_OTP_TTL` (5 min) en total, no 5 min
-  por cada reenvío. Un reenvío a los 4:59 no sirve de nada, y por eso devuelve `401` en lugar de
-  mandar un código que muere nada más llegar.
-- Los reenvíos no renuevan los intentos: el contador de `APP_AUTH_OTP_MAX_ATTEMPTS` sigue siendo el
-  del challenge original, así que reenviar no es una forma de tener más de 5 intentos.
-- No filtra direcciones: se entra con el `challengeId`, no con un email. Quien tuviera ese UUID solo
-  puede escribirle a esa misma persona, con 30 s de enfriamiento y hasta que caduque.
 
 ### POST `/auth/refresh`
 Público. Usa la cookie `refresh_token`. Sin body.
@@ -183,8 +166,7 @@ Público. Body: `{ "email": "..." }`.
 - **Este endpoint es también el reenvío**: un botón de "reenviar" en el frontend llama aquí otra
   vez, no hace falta nada nuevo en la API. Cada llamada genera un token nuevo, y como la clave de
   Redis es el propio token, los enlaces anteriores siguen valiendo hasta que caduquen; el rate limit
-  por IP es lo que impide abusar del botón. En el OTP el reenvío sí necesitó endpoint propio
-  (`POST /auth/login/resend`), porque el challenge va por `challengeId` y no por email.
+  por IP es lo que impide abusar del botón.
 
 ### POST `/auth/reset/confirm`
 Público. Body: `{ "email": "...", "token": "...", "password": "..." }` (mínimo 8 caracteres).
@@ -330,15 +312,20 @@ sobre disco desde que el almacenamiento es S3.
 - La forma de la URL es contrato: es la que está guardada en `avatarUrl`, `cvUrlEs/En`,
   `thumbnailUrl`, `gallery[].url` e `imageUrl`. Cambiarla obliga a migrar esas filas.
 
-### OTP (`GET` / `PATCH /admin/otp`)
-- `GET` → `{ "enabled": bool, "available": bool }`: `enabled` es la preferencia del admin
-  (`users.otp_enabled`); `available` es `APP_AUTH_OTP_ENABLED=true` **y** remitente de correo
-  configurado (`APP_CONTACT_FROM_EMAIL`), es decir, si el servidor puede enviar códigos.
-- `PATCH` body `{ "enabled": bool, "currentPassword": "..." }` → `204`. Auditoría: `UPDATE` / `USER`
-  con detalle `otp-enabled:<valor>`.
-  - Activar: `409` si `available` es false (evita dejar al admin fuera sin recibir códigos).
-  - Desactivar estando activo: exige `currentPassword`; `401` si falta o es incorrecta.
-  - `400` si falta `enabled`.
+### TOTP (`/admin/totp`)
+Segundo factor con app autenticadora (RFC 6238, SHA-1, 6 dígitos, 30 s) y 10 códigos de recuperación de
+un solo uso. Con el TOTP activo el login lo exige; no hay segundo factor por correo.
+- `GET` → `{ "enabled": bool, "recoveryCodesLeft": int }`.
+- `POST /setup` `{ "currentPassword" }` → `{ "secret", "otpauthUri" }`. Deja un secreto pendiente (no activo);
+  repetirlo lo sustituye. `409` si ya está activo.
+- `POST /enable` `{ "code" }` → `{ "codes": [...] }`: confirma con un código de la app y devuelve los códigos de
+  recuperación **una sola vez**. `400` si el código no vale.
+- `POST /recovery-codes` `{ "currentPassword" }` → `{ "codes": [...] }`: los anteriores dejan de valer.
+- `POST /disable` `{ "currentPassword" }` → `204`.
+- Errores de contraseña: `400` (incorrecta) o `429` (limitador del login), nunca `401`. Auditoría: `UPDATE` / `USER`.
+- El secreto se guarda cifrado (AES-GCM) con `APP_AUTH_TOTP_KEY` (o `APP_JWT_SECRET` si falta); cambiar la clave
+  obliga a reactivar el TOTP. Un código de la app no se acepta dos veces (`users.totp_last_step`).
+- Sin móvil ni códigos: `UPDATE users SET totp_enabled = false WHERE email = '...'`.
 
 ## Hardening por entorno
 
@@ -347,13 +334,11 @@ Al arrancar, la API revisa la configuración y escribe `WARN` en el log (`Startu
 - `APP_JWT_SECRET` y `APP_JWT_REFRESH_SECRET` **deben ser distintos** y aleatorios por entorno
   (`openssl rand -base64 64`); avisa si coinciden o si parecen de desarrollo.
 - `APP_JWT_REFRESH_COOKIE_SECURE=true` en producción: la cookie de refresh solo viaja por HTTPS.
-- Si `APP_AUTH_OTP_ENABLED=true`, hace falta `APP_CONTACT_FROM_EMAIL` (remitente verificado)
-  para poder entregar los códigos.
 - Lo mismo para el correo de seguridad: con `APP_MAIL_SECURITY_RESET=true` o los avisos de sesión
   activos, sin `APP_CONTACT_FROM_EMAIL` no sale ningún correo.
 
 Variables de este bloque: `APP_FRONT_RESET_URL`, `APP_RESET_RATE_MAX_IP`, `APP_RESET_RATE_WINDOW`,
-`APP_AUTH_OTP_ENABLED`, `APP_AUTH_OTP_TTL`, `APP_AUTH_OTP_MAX_ATTEMPTS`, `APP_AUTH_OTP_RESEND_COOLDOWN`,
+`APP_AUTH_OTP_TTL`, `APP_AUTH_OTP_MAX_ATTEMPTS`, `APP_AUTH_TOTP_KEY`,
 `APP_MAIL_SECURITY_LOGIN`,
 `APP_MAIL_SECURITY_LOGOUT`, `APP_MAIL_SECURITY_RESET` (ver `.env.example`).
 

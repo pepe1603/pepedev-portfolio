@@ -77,8 +77,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, body, headers, HttpStatus.SERVICE_UNAVAILABLE, request);
     }
 
-    @ExceptionHandler({LoginRateLimitedException.class, ContactRateLimitedException.class,
-            OtpResendTooSoonException.class})
+    @ExceptionHandler({LoginRateLimitedException.class, ContactRateLimitedException.class})
     protected ResponseEntity<Object> handleRateLimited(RuntimeException ex, WebRequest request) {
         RateLimitedException limited = (RateLimitedException) ex;
         HttpHeaders headers = new HttpHeaders();

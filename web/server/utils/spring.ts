@@ -220,14 +220,6 @@ export function springVerifyOtp(event: NitroEvent, challengeId: string, code: st
   })
 }
 
-/** POST /auth/login/resend */
-export function springResendOtp(event: NitroEvent, challengeId: string) {
-  return springRequest<ApiProblem | undefined>(event, '/auth/login/resend', {
-    method: 'POST',
-    body: { challengeId }
-  })
-}
-
 /** POST /auth/refresh (usa la cookie de refresh como cabecera Cookie). */
 export function springRefresh(event: NitroEvent, refreshToken: string) {
   return springRequest<TokenResponse | ApiProblem>(event, '/auth/refresh', {

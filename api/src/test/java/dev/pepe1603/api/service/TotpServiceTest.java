@@ -61,7 +61,6 @@ class TotpServiceTest {
     @Test
     void unChallengeDeEmailNoSeResuelveConTotp() {
         given(store.peek("c2")).willReturn(Optional.of(new OtpChallenge("a@b.es", "a".repeat(64))));
-        assertThat(service.isTotpChallenge("c2")).isFalse();
         assertThat(service.verifyLogin("c2", "123456")).isEmpty();
     }
 

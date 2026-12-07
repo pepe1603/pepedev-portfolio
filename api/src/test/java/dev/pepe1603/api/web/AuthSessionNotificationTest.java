@@ -147,11 +147,10 @@ class AuthSessionNotificationTest {
     @Test
     void elLoginVerificadoPorOtpTambienAvisa() throws Exception {
         User user = admin();
-        user.setOtpEnabled(true);
+        user.setTotpEnabled(true);
         stubSuccessfulLogin(user);
-        given(otpProperties.isEnabled()).willReturn(true);
-        given(otpService.createChallenge(anyString(), any())).willReturn("challenge-1");
-        given(otpService.verify("challenge-1", "123456")).willReturn(Optional.of(user));
+        given(totpService.createLoginChallenge(anyString())).willReturn("challenge-1");
+        given(totpService.verifyLogin("challenge-1", "123456")).willReturn(Optional.of(user));
 
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

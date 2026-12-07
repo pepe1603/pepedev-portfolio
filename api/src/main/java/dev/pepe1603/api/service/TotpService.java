@@ -61,11 +61,6 @@ public class TotpService {
         return challengeStore.create(email, CHALLENGE_MARK, Duration.ofSeconds(otpProperties.getTtlSeconds()));
     }
 
-    public boolean isTotpChallenge(String challengeId) {
-        return challengeId != null && challengeStore.peek(challengeId)
-                .filter(c -> CHALLENGE_MARK.equals(c.codeHash())).isPresent();
-    }
-
     /** Alta: genera un secreto nuevo, lo guarda sin activar y lo devuelve en base32 para la app. */
     public String startSetup(User user) {
         byte[] raw = new byte[20];
