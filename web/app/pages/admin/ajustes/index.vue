@@ -130,6 +130,8 @@ const {
   { server: false }
 )
 
+const helpOpen = ref(false)
+
 type TotpDialog = 'setup' | 'disable' | 'regenerate' | 'codes'
 const totpDialog = ref<TotpDialog | null>(null)
 const totpPassword = ref('')
@@ -464,15 +466,40 @@ async function sendResetEmail() {
       <div class="flex max-w-4xl flex-col gap-6">
         <!-- ============================ SEGURIDAD ============================ -->
         <section class="flex flex-col gap-3">
-          <div>
-            <h2 class="font-semibold text-highlighted">
-              Seguridad
-            </h2>
-            <p class="text-muted text-sm">
-              Opciones de acceso para la cuenta
-              <span class="font-medium text-highlighted">{{ ownEmail }}</span>.
-            </p>
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-highlighted">
+                Seguridad
+              </h2>
+              <p class="text-muted text-sm">
+                Opciones de acceso para la cuenta
+                <span class="font-medium text-highlighted">{{ ownEmail }}</span>.
+              </p>
+            </div>
+            <UButton
+              label="Guía del segundo factor"
+              icon="i-lucide-circle-help"
+              color="neutral"
+              variant="soft"
+              @click="helpOpen = true"
+            />
           </div>
+
+          <UAlert
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            title="Importante antes de activar el segundo factor"
+          >
+            <template #description>
+              <ul class="mt-1 list-disc space-y-1 ps-4">
+                <li>Los <strong>códigos de recuperación</strong> se muestran una sola vez. Sin ellos y sin el móvil no hay forma de entrar desde el panel.</li>
+                <li>Si te quedas fuera, hay que desactivarlo en la base de datos (<code>users.totp_enabled = false</code>).</li>
+                <li>Cambiar <code>APP_AUTH_TOTP_KEY</code> (o <code>APP_JWT_SECRET</code> si no la defines) invalida el secreto guardado: hay que reactivarlo.</li>
+                <li>Cambiar el email de la cuenta cierra todas las sesiones; cambiar la contraseña, solo las demás.</li>
+              </ul>
+            </template>
+          </UAlert>
 
           <!-- Segundo factor con app autenticadora (recomendado) -->
           <UCard>
@@ -1207,6 +1234,59 @@ async function sendResetEmail() {
         </template>
       </UModal>
 
+      <!-- ================= MODAL: guía del segundo factor ================= -->
+      <UModal
+        v-model:open="helpOpen"
+        title="Guía del segundo factor"
+        description="De principio a fin: activarlo, usarlo y recuperarte si algo falla."
+        :ui="{ content: 'sm:max-w-2xl' }"
+      >
+        <template #body>
+          <div class="flex flex-col gap-5 text-sm">
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                1. Qué es
+              </h3>
+              <p class="text-muted mt-1">
+                Además de la contraseña, el login pide un código de 6 dígitos que genera tu móvil y cambia cada 30
+                segundos. Aunque alguien robe tu contraseña, no puede entrar sin tu móvil.
+              </p>
+            </section>
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                2. Activarlo
+              </h3>
+              <ol class="text-muted mt-1 list-decimal space-y-1 ps-5">
+                <li>Instala una app autenticadora (Google Authenticator, Aegis, 1Password, Authy…).</li>
+                <li>Pulsa «Activar» en la tarjeta de la app e introduce tu contraseña.</li>
+                <li>Escanea el QR (o escribe la clave a mano) y pon el código de 6 dígitos que muestra la app.</li>
+                <li><strong>Guarda los 10 códigos de recuperación</strong> fuera de este equipo antes de cerrar la ventana.</li>
+              </ol>
+            </section>
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                3. Entrar a partir de ahora
+              </h3>
+              <p class="text-muted mt-1">
+                Email y contraseña → pantalla de verificación → código de la app. Si no tienes el móvil, escribe un código
+                de recuperación en el mismo campo; cada uno vale una vez.
+              </p>
+            </section>
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                4. Si algo falla
+              </h3>
+              <ul class="text-muted mt-1 list-disc space-y-1 ps-5">
+                <li><strong>El código no vale:</strong> revisa que la hora del móvil sea automática.</li>
+                <li><strong>Perdiste el móvil:</strong> entra con un código de recuperación, desactiva el TOTP y vuelve a activarlo en el móvil nuevo.</li>
+                <li><strong>Te quedan pocos códigos:</strong> genera otros desde «Códigos de recuperación» (anulan los anteriores).</li>
+                <li><strong>Sin móvil ni códigos:</strong> desactívalo en la base de datos con <code>UPDATE users SET totp_enabled = false</code> y entra solo con la contraseña.</li>
+              </ul>
+            </section>
+          </div>
+        </template>
+      </UModal>
+
       <!-- ================= MODALES: TOTP ================= -->
       <UModal
         :open="totpDialog === 'setup'"
@@ -1231,17 +1311,25 @@ async function sendResetEmail() {
               </UFormField>
             </template>
             <template v-else>
-              <ol class="text-muted list-decimal space-y-1 ps-5 text-sm">
-                <li>En tu app autenticadora elige «Añadir cuenta» → «Introducir clave».</li>
-                <li>Escribe esta clave (tipo «Basada en tiempo»):</li>
-              </ol>
+              <p class="text-muted text-sm">
+                En tu app autenticadora elige «Añadir cuenta» y escanea este código QR.
+              </p>
+              <div class="flex justify-center">
+                <Qrcode
+                  :value="totpSetup.otpauthUri"
+                  class="size-44 rounded-md bg-white p-2"
+                />
+              </div>
+              <p class="text-muted text-sm">
+                ¿No puedes escanear? Elige «Introducir clave» (tipo «Basada en tiempo») y escribe:
+              </p>
               <code class="bg-elevated block break-all rounded-md p-3 text-center font-mono text-base tracking-wider select-all">
                 {{ totpSetup.secret }}
               </code>
               <UButton
                 :to="totpSetup.otpauthUri"
                 external
-                label="Abrir en la app de este dispositivo"
+                label="Abrir en la app de este dispositivo (móvil)"
                 icon="i-lucide-external-link"
                 color="neutral"
                 variant="link"
