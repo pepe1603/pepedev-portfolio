@@ -69,6 +69,10 @@ public class OtpService {
         if (challengeId == null || challengeId.isBlank()) {
             return OtpResendResult.notFound();
         }
+        // Un login con TOTP no se puede "reenviar" por correo: sería saltarse el segundo factor.
+        if (otpChallengeStore.peek(challengeId).filter(c -> !TotpService.CHALLENGE_MARK.equals(c.codeHash())).isEmpty()) {
+            return OtpResendResult.notFound();
+        }
         OptionalLong espera = otpChallengeStore.claimResendWindow(challengeId,
                 Duration.ofSeconds(otpProperties.getResendCooldownSeconds()));
         if (espera.isPresent()) {

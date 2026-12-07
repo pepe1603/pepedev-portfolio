@@ -24,6 +24,7 @@ import dev.pepe1603.api.security.OtpProperties;
 import dev.pepe1603.api.security.ResetRateLimiter;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.OtpService;
+import dev.pepe1603.api.service.TotpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
 import dev.pepe1603.api.exception.LoginFailedException;
@@ -85,6 +86,7 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final ResetRateLimiter resetRateLimiter;
     private final OtpService otpService;
+    private final TotpService totpService;
     private final OtpProperties otpProperties;
     private final SecurityNotificationService securityNotificationService;
     private final AccessTokenReader accessTokenReader;
@@ -94,7 +96,7 @@ public class AuthController {
             AuthSessionRepository authSessionRepository, JwtTokenService jwtTokenService, JwtProperties jwtProperties,
             RateLimitProperties rateLimitProperties, LoginRateLimiter loginRateLimiter, TokenBlacklist tokenBlacklist,
             AuditService auditService, PasswordResetService passwordResetService, ResetRateLimiter resetRateLimiter,
-            OtpService otpService, OtpProperties otpProperties,
+            OtpService otpService, TotpService totpService, OtpProperties otpProperties,
             SecurityNotificationService securityNotificationService, AccessTokenReader accessTokenReader,
             PasswordEncoder passwordEncoder) {
         this.authenticationManager = authenticationManager;
@@ -109,6 +111,7 @@ public class AuthController {
         this.passwordResetService = passwordResetService;
         this.resetRateLimiter = resetRateLimiter;
         this.otpService = otpService;
+        this.totpService = totpService;
         this.otpProperties = otpProperties;
         this.securityNotificationService = securityNotificationService;
         this.accessTokenReader = accessTokenReader;
@@ -144,6 +147,10 @@ public class AuthController {
             AppUserDetails details = (AppUserDetails) authentication.getPrincipal();
             User user = details.getUser();
             loginRateLimiter.onSuccess(ip, request.email());
+            if (Boolean.TRUE.equals(user.getTotpEnabled())) {
+                return ResponseEntity.accepted()
+                        .body(new OtpChallengeResponse(totpService.createLoginChallenge(user.getEmail()), "totp"));
+            }
             if (otpProperties.isEnabled() && Boolean.TRUE.equals(user.getOtpEnabled())) {
                 String challengeId = otpService.createChallenge(user.getEmail(), servletRequest.getLocale());
                 return ResponseEntity.accepted().body(new OtpChallengeResponse(challengeId));
@@ -168,7 +175,9 @@ public class AuthController {
             content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
     public ResponseEntity<TokenResponse> loginVerify(@Valid @RequestBody OtpLoginVerifyRequest request,
             HttpServletRequest servletRequest, HttpServletResponse response) {
-        User user = otpService.verify(request.challengeId(), request.code())
+        User user = (totpService.isTotpChallenge(request.challengeId())
+                ? totpService.verifyLogin(request.challengeId(), request.code())
+                : otpService.verify(request.challengeId(), request.code()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Código de verificación inválido o caducado"));
         return issueSessionAndTokens(user, servletRequest.getRemoteAddr(),

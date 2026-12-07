@@ -186,6 +186,7 @@ class OtpServiceTest {
         dadoQueSePuedenCrearMensajes();
         String emailNuevo = "admin@pepe.dev";
         CaptorHash captorDelHash = new CaptorHash();
+        given(otpChallengeStore.peek("c1")).willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", "h")));
         given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.empty());
         // El store solo guarda el hash, así que el reenvío genera un código distinto.
         given(otpChallengeStore.recode(anyString(), anyString())).willAnswer(invocation -> {
@@ -212,6 +213,7 @@ class OtpServiceTest {
     @Test
     void elReenvioDemasiadoProntoDiceCuantoEsperar() throws Exception {
         dadoQueSePuedenCrearMensajes();
+        given(otpChallengeStore.peek("c1")).willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", "h")));
         given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.of(18));
 
         OtpService.OtpResendResult result = service().resend("c1", Locale.forLanguageTag("es"));
@@ -225,6 +227,7 @@ class OtpServiceTest {
     @Test
     void elReenvioDeUnChallengeCaducadoNoMandaCorreoNiRespondeQueNo() throws Exception {
         dadoQueSePuedenCrearMensajes();
+        given(otpChallengeStore.peek("c1")).willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", "h")));
         given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.empty());
         given(otpChallengeStore.recode(eq("c1"), anyString())).willReturn(Optional.empty());
 
@@ -247,6 +250,7 @@ class OtpServiceTest {
     @Test
     void elReenvioRespetaElIdiomaDeLaPeticion() throws Exception {
         dadoQueSePuedenCrearMensajes();
+        given(otpChallengeStore.peek("c1")).willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", "h")));
         given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.empty());
         given(otpChallengeStore.recode(eq("c1"), anyString())).willReturn(Optional.of("admin@pepe.dev"));
         given(messageSource.getMessage("mail.otp.subject", null, new Locale("en"))).willReturn("Your access code");
@@ -291,5 +295,14 @@ class OtpServiceTest {
     private static final class CaptorHash {
 
         private String value;
+    }
+
+    @Test
+    void unChallengeTotpNoSePuedeReenviarPorCorreo() {
+        given(otpChallengeStore.peek("c1"))
+                .willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", TotpService.CHALLENGE_MARK)));
+
+        assertThat(service().resend("c1", Locale.ENGLISH).status()).isEqualTo(OtpService.OtpResendResult.Status.NOT_FOUND);
+        verify(otpChallengeStore, never()).recode(anyString(), anyString());
     }
 }

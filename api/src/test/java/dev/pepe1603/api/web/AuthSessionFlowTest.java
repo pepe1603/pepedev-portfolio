@@ -21,6 +21,7 @@ import dev.pepe1603.api.repository.UserRepository;
 import dev.pepe1603.api.security.ResetRateLimiter;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.OtpService;
+import dev.pepe1603.api.service.TotpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
 import dev.pepe1603.api.security.AppUserDetails;
@@ -85,6 +86,10 @@ class AuthSessionFlowTest {
     private PasswordEncoder passwordEncoder;
     @MockitoBean
     private OtpService otpService;
+
+    @MockitoBean
+    private TotpService totpService;
+
     @MockitoBean
     private OtpProperties otpProperties;
     @MockitoBean

@@ -9,6 +9,7 @@ import dev.pepe1603.api.enums.AuditResource;
 import dev.pepe1603.api.repository.UserRepository;
 import dev.pepe1603.api.security.AccessTokenReader;
 import dev.pepe1603.api.security.OtpProperties;
+import dev.pepe1603.api.security.PasswordConfirmation;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.MailService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,7 +20,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,14 +36,14 @@ public class AdminOtpController {
     private final AccessTokenReader accessTokenReader;
     private final OtpProperties otpProperties;
     private final MailService mailService;
-    private final PasswordEncoder passwordEncoder;
+    private final PasswordConfirmation passwordConfirmation;
 
     public AdminOtpController(UserRepository userRepository, AuditService auditService,
             AccessTokenReader accessTokenReader, OtpProperties otpProperties, MailService mailService,
-            PasswordEncoder passwordEncoder) {
+            PasswordConfirmation passwordConfirmation) {
         this.otpProperties = otpProperties;
         this.mailService = mailService;
-        this.passwordEncoder = passwordEncoder;
+        this.passwordConfirmation = passwordConfirmation;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.accessTokenReader = accessTokenReader;
@@ -68,11 +68,13 @@ public class AdminOtpController {
                     + "configurado (409 si no, para no dejar al admin fuera). Desactivar exige "
                     + "currentPassword. Con el OTP activo, /auth/login responde 202 y exige /auth/login/verify.")
     @ApiResponse(responseCode = "204", description = "Preferencia actualizada")
-    @ApiResponse(responseCode = "401", description = "Sin sesión, o currentPassword incorrecta al desactivar",
+    @ApiResponse(responseCode = "401", description = "Sin sesión",
+            content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+    @ApiResponse(responseCode = "429", description = "Demasiados intentos con la contraseña",
             content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "El servidor no puede enviar códigos",
             content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
-    @ApiResponse(responseCode = "400", description = "Cuerpo inválido",
+    @ApiResponse(responseCode = "400", description = "Cuerpo inválido o currentPassword incorrecta al desactivar",
             content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
     public ResponseEntity<Void> setEnabled(@Valid @RequestBody OtpEnabledRequest request,
             HttpServletRequest servletRequest) {
@@ -82,10 +84,8 @@ public class AdminOtpController {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "El servidor no puede enviar códigos (flag OTP apagado o sin remitente de correo)");
             }
-        } else if (Boolean.TRUE.equals(user.getOtpEnabled())
-                && (request.currentPassword() == null
-                        || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash()))) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Contraseña actual incorrecta");
+        } else if (Boolean.TRUE.equals(user.getOtpEnabled())) {
+            passwordConfirmation.require(user, request.currentPassword(), servletRequest);
         }
         user.setOtpEnabled(request.enabled());
         userRepository.save(user);

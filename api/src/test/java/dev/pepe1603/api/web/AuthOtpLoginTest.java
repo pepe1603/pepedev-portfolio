@@ -30,6 +30,7 @@ import dev.pepe1603.api.security.AppUserDetails;
 import dev.pepe1603.api.security.JwtProperties;
 import dev.pepe1603.api.security.JwtTokenService;
 import dev.pepe1603.api.security.LoginRateLimiter;
+import dev.pepe1603.api.security.PasswordConfirmation;
 import dev.pepe1603.api.security.OtpProperties;
 import dev.pepe1603.api.security.RateLimitProperties;
 import dev.pepe1603.api.security.ResetRateLimiter;
@@ -37,6 +38,7 @@ import dev.pepe1603.api.security.TokenBlacklist;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.MailService;
 import dev.pepe1603.api.service.OtpService;
+import dev.pepe1603.api.service.TotpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
 import io.jsonwebtoken.Claims;
@@ -62,7 +64,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(controllers = {AuthController.class, AdminOtpController.class})
 @AutoConfigureMockMvc(addFilters = false)
-@Import({ApiExceptionHandler.class, StorageProperties.class})
+@Import({ApiExceptionHandler.class, StorageProperties.class, PasswordConfirmation.class})
 @TestPropertySource(properties = "APP_AUTH_OTP_ENABLED=true")
 class AuthOtpLoginTest {
 
@@ -95,6 +97,10 @@ class AuthOtpLoginTest {
     private PasswordEncoder passwordEncoder;
     @MockitoBean
     private OtpService otpService;
+
+    @MockitoBean
+    private TotpService totpService;
+
     @MockitoBean
     private OtpProperties otpProperties;
     @MockitoBean
@@ -274,13 +280,13 @@ class AuthOtpLoginTest {
     }
 
     @Test
-    void patchAdminOtpDesactivarSinPasswordOConPasswordErroneaDevuelve401YNoGuarda() throws Exception {
+    void patchAdminOtpDesactivarSinPasswordOConPasswordErroneaDevuelve400YNoGuarda() throws Exception {
         User user = stubAdminToken(admin(true));
         user.setPasswordHash("hash");
         given(passwordEncoder.matches("mala", "hash")).willReturn(false);
 
-        patchOtp("{\"enabled\":false}").andExpect(status().isUnauthorized());
-        patchOtp("{\"enabled\":false,\"currentPassword\":\"mala\"}").andExpect(status().isUnauthorized());
+        patchOtp("{\"enabled\":false}").andExpect(status().isBadRequest());
+        patchOtp("{\"enabled\":false,\"currentPassword\":\"mala\"}").andExpect(status().isBadRequest());
 
         assertThat(user.getOtpEnabled()).isTrue();
         verify(userRepository, never()).save(any());

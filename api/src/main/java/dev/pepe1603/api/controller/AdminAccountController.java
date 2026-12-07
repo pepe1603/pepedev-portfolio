@@ -9,11 +9,10 @@ import dev.pepe1603.api.entity.AuthSession;
 import dev.pepe1603.api.entity.User;
 import dev.pepe1603.api.enums.AuditAction;
 import dev.pepe1603.api.enums.AuditResource;
-import dev.pepe1603.api.exception.LoginRateLimitedException;
 import dev.pepe1603.api.repository.AuthSessionRepository;
 import dev.pepe1603.api.repository.UserRepository;
 import dev.pepe1603.api.security.AccessTokenReader;
-import dev.pepe1603.api.security.LoginRateLimiter;
+import dev.pepe1603.api.security.PasswordConfirmation;
 import dev.pepe1603.api.security.TokenBlacklist;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.MailService;
@@ -59,21 +58,21 @@ public class AdminAccountController {
     private final AccessTokenReader accessTokenReader;
     private final TokenBlacklist tokenBlacklist;
     private final PasswordEncoder passwordEncoder;
-    private final LoginRateLimiter loginRateLimiter;
+    private final PasswordConfirmation passwordConfirmation;
     private final OtpService otpService;
     private final MailService mailService;
     private final AuditService auditService;
 
     public AdminAccountController(UserRepository userRepository, AuthSessionRepository authSessionRepository,
             AccessTokenReader accessTokenReader, TokenBlacklist tokenBlacklist, PasswordEncoder passwordEncoder,
-            LoginRateLimiter loginRateLimiter, OtpService otpService, MailService mailService,
+            PasswordConfirmation passwordConfirmation, OtpService otpService, MailService mailService,
             AuditService auditService) {
         this.userRepository = userRepository;
         this.authSessionRepository = authSessionRepository;
         this.accessTokenReader = accessTokenReader;
         this.tokenBlacklist = tokenBlacklist;
         this.passwordEncoder = passwordEncoder;
-        this.loginRateLimiter = loginRateLimiter;
+        this.passwordConfirmation = passwordConfirmation;
         this.otpService = otpService;
         this.mailService = mailService;
         this.auditService = auditService;
@@ -91,7 +90,7 @@ public class AdminAccountController {
     public ResponseEntity<Void> changePassword(@Valid @RequestBody PasswordChangeRequest request,
             HttpServletRequest servletRequest) {
         User user = requireUser(servletRequest);
-        requireCurrentPassword(user, request.currentPassword(), servletRequest);
+        passwordConfirmation.require(user, request.currentPassword(), servletRequest);
         if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La contraseña nueva debe ser distinta de la actual");
@@ -127,7 +126,7 @@ public class AdminAccountController {
     public ResponseEntity<OtpChallengeResponse> requestEmailChange(@Valid @RequestBody EmailChangeRequest request,
             HttpServletRequest servletRequest) {
         User user = requireUser(servletRequest);
-        requireCurrentPassword(user, request.currentPassword(), servletRequest);
+        passwordConfirmation.require(user, request.currentPassword(), servletRequest);
         if (!mailService.canSend()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "El servidor no puede enviar correo, así que no se puede verificar el email nuevo");
@@ -185,18 +184,6 @@ public class AdminAccountController {
         String plain = "El email de acceso de tu panel ha cambiado a " + newEmail + ". Si no has sido tú, "
                 + "restablece la contraseña y revisa el acceso a tu cuenta.";
         mailService.sendAsync(oldEmail, "El email de tu cuenta ha cambiado", plain, "<p>" + plain + "</p>");
-    }
-
-    private void requireCurrentPassword(User user, String password, HttpServletRequest request) {
-        String ip = request.getRemoteAddr();
-        if (loginRateLimiter.isBlocked(ip, user.getEmail())) {
-            throw new LoginRateLimitedException(loginRateLimiter.retryAfterSeconds(ip, user.getEmail()));
-        }
-        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            loginRateLimiter.recordFailure(ip, user.getEmail());
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña actual no es correcta");
-        }
-        loginRateLimiter.onSuccess(ip, user.getEmail());
     }
 
     private void revokeSession(AuthSession session) {
