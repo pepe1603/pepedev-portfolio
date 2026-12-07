@@ -977,6 +977,267 @@ async function sendResetEmail() {
         </template>
       </UModal>
 
+      <!-- ================= MODAL: guía del segundo factor ================= -->
+      <UModal
+        v-model:open="helpOpen"
+        title="Guía del segundo factor"
+        description="De principio a fin: activarlo, usarlo y recuperarte si algo falla."
+        :ui="{ content: 'sm:max-w-2xl' }"
+      >
+        <template #body>
+          <div class="flex flex-col gap-5 text-sm">
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                1. Qué es
+              </h3>
+              <p class="text-muted mt-1">
+                Además de la contraseña, el login pide un código de 6 dígitos que genera tu móvil y cambia cada 30
+                segundos. Aunque alguien robe tu contraseña, no puede entrar sin tu móvil.
+              </p>
+            </section>
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                2. Activarlo
+              </h3>
+              <ol class="text-muted mt-1 list-decimal space-y-1 ps-5">
+                <li>Instala una app autenticadora (Google Authenticator, Aegis, 1Password, Authy…).</li>
+                <li>Pulsa «Activar» en la tarjeta de la app e introduce tu contraseña.</li>
+                <li>Escanea el QR (o escribe la clave a mano) y pon el código de 6 dígitos que muestra la app.</li>
+                <li><strong>Guarda los 10 códigos de recuperación</strong> fuera de este equipo antes de cerrar la ventana.</li>
+              </ol>
+            </section>
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                3. Entrar a partir de ahora
+              </h3>
+              <p class="text-muted mt-1">
+                Email y contraseña → pantalla de verificación → código de la app. Si no tienes el móvil, escribe un código
+                de recuperación en el mismo campo; cada uno vale una vez.
+              </p>
+            </section>
+            <section>
+              <h3 class="font-semibold text-highlighted">
+                4. Si algo falla
+              </h3>
+              <ul class="text-muted mt-1 list-disc space-y-1 ps-5">
+                <li><strong>El código no vale:</strong> revisa que la hora del móvil sea automática.</li>
+                <li><strong>Perdiste el móvil:</strong> entra con un código de recuperación, desactiva el TOTP y vuelve a activarlo en el móvil nuevo.</li>
+                <li><strong>Te quedan pocos códigos:</strong> genera otros desde «Códigos de recuperación» (anulan los anteriores).</li>
+                <li><strong>Sin móvil ni códigos:</strong> desactívalo en la base de datos con <code>UPDATE users SET totp_enabled = false</code> y entra solo con la contraseña.</li>
+              </ul>
+            </section>
+          </div>
+        </template>
+      </UModal>
+
+      <!-- ================= MODALES: TOTP ================= -->
+      <UModal
+        :open="totpDialog === 'setup'"
+        title="Activar la app autenticadora"
+        :dismissible="!totpBusy"
+        @update:open="(open: boolean) => { if (!open) totpDialog = null }"
+      >
+        <template #body>
+          <div class="flex flex-col gap-4">
+            <template v-if="!totpSetup">
+              <p class="text-muted text-sm">
+                Confirma tu contraseña para generar la clave de tu app.
+              </p>
+              <UFormField label="Contraseña actual">
+                <UInput
+                  v-model="totpPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  class="w-full"
+                  @keydown.enter="totpPassword && startTotpSetup()"
+                />
+              </UFormField>
+            </template>
+            <template v-else>
+              <p class="text-muted text-sm">
+                En tu app autenticadora elige «Añadir cuenta» y escanea este código QR.
+              </p>
+              <div class="flex justify-center">
+                <Qrcode
+                  :value="totpSetup.otpauthUri"
+                  class="size-44 rounded-md bg-white p-2"
+                />
+              </div>
+              <p class="text-muted text-sm">
+                ¿No puedes escanear? Elige «Introducir clave» (tipo «Basada en tiempo») y escribe:
+              </p>
+              <code class="bg-elevated block break-all rounded-md p-3 text-center font-mono text-base tracking-wider select-all">
+                {{ totpSetup.secret }}
+              </code>
+              <UButton
+                :to="totpSetup.otpauthUri"
+                external
+                label="Abrir en la app de este dispositivo (móvil)"
+                icon="i-lucide-external-link"
+                color="neutral"
+                variant="link"
+                class="self-start"
+              />
+              <UFormField label="Código de 6 dígitos que muestra la app">
+                <UInput
+                  v-model="totpCode"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  class="w-full"
+                  @keydown.enter="totpCode && confirmTotp()"
+                />
+              </UFormField>
+            </template>
+            <UAlert
+              v-if="totpFormError"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-circle-x"
+              :title="totpFormError"
+              role="alert"
+            />
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              label="Cancelar"
+              color="neutral"
+              variant="soft"
+              :disabled="totpBusy"
+              @click="totpDialog = null"
+            />
+            <UButton
+              v-if="!totpSetup"
+              label="Continuar"
+              :loading="totpBusy"
+              :disabled="!totpPassword"
+              @click="startTotpSetup"
+            />
+            <UButton
+              v-else
+              label="Activar"
+              :loading="totpBusy"
+              :disabled="totpCode.trim().length !== 6"
+              @click="confirmTotp"
+            />
+          </div>
+        </template>
+      </UModal>
+
+      <UModal
+        :open="totpDialog === 'disable' || totpDialog === 'regenerate'"
+        :title="totpDialog === 'disable' ? 'Desactivar la app autenticadora' : 'Códigos de recuperación nuevos'"
+        :dismissible="!totpBusy"
+        @update:open="(open: boolean) => { if (!open) totpDialog = null }"
+      >
+        <template #body>
+          <div class="flex flex-col gap-4">
+            <p class="text-muted text-sm">
+              {{ totpDialog === 'disable'
+                ? 'El login volverá a pedir solo la contraseña.'
+                : 'Los códigos anteriores dejarán de valer.' }}
+            </p>
+            <UFormField label="Contraseña actual">
+              <UInput
+                v-model="totpPassword"
+                type="password"
+                autocomplete="current-password"
+                class="w-full"
+                @keydown.enter="totpPassword && (totpDialog === 'disable' ? disableTotp() : regenerateCodes())"
+              />
+            </UFormField>
+            <UAlert
+              v-if="totpFormError"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-circle-x"
+              :title="totpFormError"
+              role="alert"
+            />
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              label="Cancelar"
+              color="neutral"
+              variant="soft"
+              :disabled="totpBusy"
+              @click="totpDialog = null"
+            />
+            <UButton
+              v-if="totpDialog === 'disable'"
+              label="Desactivar"
+              color="error"
+              :loading="totpBusy"
+              :disabled="!totpPassword"
+              @click="disableTotp"
+            />
+            <UButton
+              v-else
+              label="Generar códigos"
+              :loading="totpBusy"
+              :disabled="!totpPassword"
+              @click="regenerateCodes"
+            />
+          </div>
+        </template>
+      </UModal>
+
+      <UModal
+        :open="totpDialog === 'codes'"
+        title="Guarda tus códigos de recuperación"
+        :dismissible="false"
+        :close="false"
+      >
+        <template #body>
+          <div class="flex flex-col gap-4">
+            <UAlert
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-triangle-alert"
+              title="Solo se muestran ahora"
+              description="Cada código vale una vez. Si pierdes el móvil, es la única forma de entrar sin tocar la API."
+            />
+            <ul class="grid grid-cols-2 gap-2 font-mono text-sm">
+              <li
+                v-for="c in recoveryCodes"
+                :key="c"
+                class="bg-elevated rounded-md px-3 py-1.5 text-center select-all"
+              >
+                {{ c }}
+              </li>
+            </ul>
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                label="Copiar"
+                icon="i-lucide-copy"
+                color="neutral"
+                variant="soft"
+                @click="copyCodes"
+              />
+              <UButton
+                label="Descargar .txt"
+                icon="i-lucide-download"
+                color="neutral"
+                variant="soft"
+                @click="downloadCodes"
+              />
+            </div>
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end">
+            <UButton
+              label="Ya los he guardado"
+              @click="totpDialog = null; recoveryCodes = []"
+            />
+          </div>
+        </template>
+      </UModal>
+
       <!-- ================= MODAL: revocar una sesión ================= -->
       <UModal
         v-model:open="revokeOpen"
