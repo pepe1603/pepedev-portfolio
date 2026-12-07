@@ -28,6 +28,7 @@ import dev.pepe1603.api.security.ResetRateLimiter;
 import dev.pepe1603.api.security.TokenBlacklist;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.OtpService;
+import dev.pepe1603.api.service.TotpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
 import io.jsonwebtoken.Claims;
@@ -89,6 +90,10 @@ class AuthSessionNotificationTest {
     private PasswordEncoder passwordEncoder;
     @MockitoBean
     private OtpService otpService;
+
+    @MockitoBean
+    private TotpService totpService;
+
     @MockitoBean
     private OtpProperties otpProperties;
     @MockitoBean
@@ -142,11 +147,10 @@ class AuthSessionNotificationTest {
     @Test
     void elLoginVerificadoPorOtpTambienAvisa() throws Exception {
         User user = admin();
-        user.setOtpEnabled(true);
+        user.setTotpEnabled(true);
         stubSuccessfulLogin(user);
-        given(otpProperties.isEnabled()).willReturn(true);
-        given(otpService.createChallenge(anyString(), any())).willReturn("challenge-1");
-        given(otpService.verify("challenge-1", "123456")).willReturn(Optional.of(user));
+        given(totpService.createLoginChallenge(anyString())).willReturn("challenge-1");
+        given(totpService.verifyLogin("challenge-1", "123456")).willReturn(Optional.of(user));
 
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

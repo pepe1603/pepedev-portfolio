@@ -86,7 +86,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     if ('challengeId' in result) {
       await navigateTo({
         path: localePath('/verificar'),
-        query: { challenge: result.challengeId, redirect: redirectTarget }
+        query: { challenge: result.challengeId, method: result.method, redirect: redirectTarget }
       })
       return
     }

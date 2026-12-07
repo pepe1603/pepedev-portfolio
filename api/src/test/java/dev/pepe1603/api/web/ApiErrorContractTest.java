@@ -24,6 +24,7 @@ import dev.pepe1603.api.service.AdminCertificateService;
 import dev.pepe1603.api.security.ResetRateLimiter;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.OtpService;
+import dev.pepe1603.api.service.TotpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
 import dev.pepe1603.api.service.ContactService;
@@ -105,6 +106,10 @@ class ApiErrorContractTest {
     private PasswordEncoder passwordEncoder;
     @MockitoBean
     private OtpService otpService;
+
+    @MockitoBean
+    private TotpService totpService;
+
     @MockitoBean
     private OtpProperties otpProperties;
     @MockitoBean

@@ -12,7 +12,7 @@ usuario espera.
 | Flujo | Lo dispara | Destinatario | Interruptor |
 |---|---|---|---|
 | Contacto + acuse | `POST /contact` | Quien escribe y el admin | siempre |
-| Código OTP | `POST /auth/login` | El admin que entra | `APP_AUTH_OTP_ENABLED` + `users.otp_enabled` |
+| Código de cambio de email | `POST /admin/account/email/request` | El email NUEVO | siempre (si hay remitente) |
 | Restablecimiento | `POST /auth/reset/request` | El admin, si la cuenta existe | `APP_MAIL_SECURITY_RESET` (default `true`) |
 | Acceso nuevo | Login con tokens emitidos | El propio admin | `APP_MAIL_SECURITY_LOGIN` (default `false`) |
 | Cierre de sesión | `POST /auth/logout` | El propio admin | `APP_MAIL_SECURITY_LOGOUT` (default `false`) |
@@ -107,10 +107,7 @@ se cambia a `shutdownNow()`), y por eso existe el reenvío.
 
 ## 7. Reenvíos: dos flujos, dos respuestas
 
-- **OTP**: `POST /auth/login/resend`. Endpoint propio, porque el challenge va por `challengeId` y no
-  por email. Genera un **código nuevo** (el store solo guarda el hash), **no alarga el challenge**
-  (si devolviera el TTL entero, reenviar estiraría la vida del código indefinidamente) y tiene
-  enfriamiento de 30 s con `Retry-After` en el 429.
+- **Código de cambio de email**: no se reenvía; se pide uno nuevo desde Ajustes → Cuenta.
 - **Reset**: **no hay endpoint nuevo**. `/auth/reset/request` ya lo es: cada llamada genera un token
   nuevo y el rate limit por IP lo protege. El botón del frontend es una llamada y listo.
 
@@ -126,8 +123,6 @@ miedo:
 | Apagar espera, no corta | `MailServiceTest.apagarEsperaAlCorreoQueEstaEnVueloEnLugarDeCortarlo` |
 | El fallo de SMTP no se pierde | `PasswordResetServiceTest.smtpCaido…` (comprueba el log) |
 | Las claves i18n existen en los dos idiomas | `MailMessageKeysTest` |
-| El reenvío genera un código nuevo y el anterior muere | `OtpServiceTest.elReenvioMandaUnCodigoNuevoYElAnteriorDejaDeValer` |
-| El reenvío no alarga el challenge | `OtpChallengeStoreTest.recodeCambiaElHashYConservaElTtlQueQueda` |
 | Un SMTP atascado no alarga la respuesta del reset | `PasswordResetServiceTest.smtpAtasgadoNoAlargaLaRespuestaDelReset` |
 | Un endpoint público está en la cadena de seguridad | `SecurityPublicPathsTest` |
 

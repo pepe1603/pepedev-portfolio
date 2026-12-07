@@ -16,6 +16,7 @@ import dev.pepe1603.api.repository.AuthSessionRepository;
 import dev.pepe1603.api.repository.UserRepository;
 import dev.pepe1603.api.security.AccessTokenReader;
 import dev.pepe1603.api.security.LoginRateLimiter;
+import dev.pepe1603.api.security.PasswordConfirmation;
 import dev.pepe1603.api.security.TokenBlacklist;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.MailService;
@@ -41,7 +42,7 @@ class AdminAccountControllerTest {
     private final LoginRateLimiter limiter = mock(LoginRateLimiter.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private final AdminAccountController controller = new AdminAccountController(userRepository, sessions,
-            tokenReader, mock(TokenBlacklist.class), encoder, limiter, otpService, mock(MailService.class),
+            tokenReader, mock(TokenBlacklist.class), encoder, new PasswordConfirmation(encoder, limiter), otpService, mock(MailService.class),
             mock(AuditService.class));
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();

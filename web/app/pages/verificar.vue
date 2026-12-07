@@ -1,13 +1,11 @@
 <script setup lang="ts">
 // ======================================================================
-// VERIFICACIÓN POR CÓDIGO (OTP)
+// VERIFICACIÓN EN DOS PASOS (TOTP)
 //
 // Segundo paso cuando el login responde 202. El challengeId viene por query
-// (lo pone la página de login); el código son 6 dígitos que caducan junto al
-// challenge en 5 minutos y admiten 5 intentos.
-//
-// El reenvío tiene un enfriamiento de 30 s que marca Spring con Retry-After
-// en el 429; aquí se replica en local para no pedirlo dos veces.
+// (lo pone la página de login). Se acepta el código de 6 dígitos de la app
+// autenticadora o un código de recuperación (un solo uso). El challenge caduca
+// en 5 minutos y admite 5 intentos.
 // ======================================================================
 import type { ApiError } from '~/composables/useApi'
 
@@ -17,10 +15,8 @@ const waitLabel = useWaitLabel()
 const localePath = useLocalePath()
 useSeoMeta({ title: t('auth.verify.seoTitle'), robots: 'noindex' })
 
-const OTP_LENGTH = 6
-const RESEND_COOLDOWN_SECONDS = 30
 // Refleja APP_AUTH_OTP_MAX_ATTEMPTS (5 por defecto). Solo es para avisar: el límite
-// real lo aplica Spring, que borra el challenge al agotarlo. Los reenvíos no lo reinician.
+// real lo aplica Spring, que borra el challenge al agotarlo.
 const MAX_ATTEMPTS = 5
 
 const route = useRoute()
@@ -31,28 +27,12 @@ const { notify } = useAppNotify()
 const challengeId = typeof route.query.challenge === 'string' ? route.query.challenge : ''
 const redirectTarget = safeRedirect(route.query.redirect)
 
-const code = ref<number[]>([])
+const code = ref('')
 const error = ref('')
 const loading = ref(false)
-const resending = ref(false)
-const cooldown = ref(0)
 const attempts = ref(0)
 // Challenge agotado o caducado: no hay nada que reintentar, solo volver a iniciar sesión.
 const locked = ref(false)
-let cooldownTimer: ReturnType<typeof setInterval> | undefined
-
-function startCooldown(seconds: number) {
-  cooldown.value = seconds
-  clearInterval(cooldownTimer)
-  cooldownTimer = setInterval(() => {
-    cooldown.value -= 1
-    if (cooldown.value <= 0) {
-      clearInterval(cooldownTimer)
-    }
-  }, 1000)
-}
-
-onBeforeUnmount(() => clearInterval(cooldownTimer))
 
 /** 401 = código incorrecto (o challenge ya muerto): cuenta el intento y avisa de los que quedan. */
 function wrongMessage() {
@@ -66,8 +46,8 @@ function wrongMessage() {
 }
 
 async function verify() {
-  const value = code.value.join('')
-  if (loading.value || value.length !== OTP_LENGTH) {
+  const value = code.value.trim()
+  if (loading.value || !value) {
     return
   }
 
@@ -87,39 +67,9 @@ async function verify() {
         : problem?.status === 401
           ? wrongMessage()
           : t('auth.verify.wrong')
-    // El código se consume en cada intento: se limpia para el siguiente.
-    code.value = []
+    code.value = ''
   } finally {
     loading.value = false
-  }
-}
-
-async function resend() {
-  if (cooldown.value > 0) {
-    return
-  }
-
-  error.value = ''
-  resending.value = true
-  try {
-    await auth.resendOtp(challengeId)
-    notify(t('auth.verify.resent'))
-    startCooldown(RESEND_COOLDOWN_SECONDS)
-  } catch (err) {
-    const problem = (err as ApiError).problem
-    if (problem?.status === 429 && problem.retryAfter) {
-      startCooldown(problem.retryAfter)
-      error.value = t('auth.verify.retryIn', { seconds: problem.retryAfter })
-    } else if (problem?.status === 401) {
-      locked.value = true
-      error.value = t('auth.verify.expired')
-    } else if (problem?.status === 503) {
-      error.value = t('auth.unavailable')
-    } else {
-      error.value = t('auth.verify.resendFailed')
-    }
-  } finally {
-    resending.value = false
   }
 }
 </script>
@@ -149,15 +99,15 @@ async function resend() {
     <template v-else>
       <div class="space-y-2 text-center">
         <UIcon
-          name="i-lucide-mail-check"
+          name="i-lucide-smartphone"
           class="text-primary mx-auto size-10"
           aria-hidden="true"
         />
         <h1 class="text-highlighted text-xl font-semibold">
-          {{ t('auth.verify.title') }}
+          {{ t('auth.verify.totpTitle') }}
         </h1>
         <p class="text-muted text-sm">
-          {{ t('auth.verify.text') }}
+          {{ t('auth.verify.totpText') }}
         </p>
       </div>
 
@@ -180,18 +130,17 @@ async function resend() {
 
       <form
         v-if="!locked"
-        class="flex flex-col items-center gap-4"
+        class="flex flex-col gap-4"
         @submit.prevent="verify"
       >
-        <UPinInput
+        <UInput
           v-model="code"
-          :length="OTP_LENGTH"
-          type="number"
-          otp
           autofocus
+          autocomplete="one-time-code"
+          class="w-full"
           :disabled="loading"
-          :aria-label="t('auth.verify.codeLabel')"
-          @complete="verify"
+          :placeholder="t('auth.verify.totpPlaceholder')"
+          :aria-label="t('auth.verify.totpLabel')"
         />
 
         <UButton
@@ -199,24 +148,9 @@ async function resend() {
           :label="t('auth.verify.submit')"
           block
           :loading="loading"
-          :disabled="code.join('').length !== OTP_LENGTH"
+          :disabled="!code.trim()"
         />
       </form>
-
-      <p
-        v-if="!locked"
-        class="text-muted text-center text-sm"
-      >
-        {{ t('auth.verify.noCode') }}
-        <UButton
-          variant="link"
-          color="primary"
-          :loading="resending"
-          :disabled="cooldown > 0 || loading"
-          :label="cooldown > 0 ? t('auth.verify.resendIn', { seconds: cooldown }) : t('auth.verify.resend')"
-          @click="resend"
-        />
-      </p>
 
       <!-- Sin slot #footer condicional: con v-if provocaba un hydration mismatch en UPageCard
            (error 500 al recargar). Sin challenge o con el challenge muerto ya hay un botón a /login. -->
@@ -237,6 +171,5 @@ async function resend() {
         </ULink>
       </div>
     </template>
-
   </UPageCard>
 </template>

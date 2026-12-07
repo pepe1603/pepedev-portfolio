@@ -1,7 +1,6 @@
 package dev.pepe1603.api.config;
 
 import dev.pepe1603.api.security.JwtProperties;
-import dev.pepe1603.api.security.OtpProperties;
 import dev.pepe1603.api.security.SecurityMailProperties;
 import jakarta.annotation.PostConstruct;
 import java.util.ArrayList;
@@ -21,15 +20,13 @@ public class StartupSecurityWarnings {
             List.of("dev", "change", "changeme", "test", "example", "placeholder", "secret", "dummy", "localdev");
 
     private final JwtProperties jwtProperties;
-    private final OtpProperties otpProperties;
     private final SecurityMailProperties mailProperties;
     private final String fromEmail;
 
-    public StartupSecurityWarnings(JwtProperties jwtProperties, OtpProperties otpProperties,
+    public StartupSecurityWarnings(JwtProperties jwtProperties,
             SecurityMailProperties mailProperties,
             @Value("${APP_CONTACT_FROM_EMAIL:}") String fromEmail) {
         this.jwtProperties = jwtProperties;
-        this.otpProperties = otpProperties;
         this.mailProperties = mailProperties;
         this.fromEmail = fromEmail;
     }
@@ -56,10 +53,6 @@ public class StartupSecurityWarnings {
                     + "Ponla en true en producción (HTTPS).");
         }
         boolean sinRemitente = fromEmail == null || fromEmail.isBlank();
-        if (otpProperties.isEnabled() && sinRemitente) {
-            warnings.add("APP_AUTH_OTP_ENABLED=true pero APP_CONTACT_FROM_EMAIL está vacío: "
-                    + "los códigos OTP no se podrán enviar.");
-        }
         if (sinRemitente && mailProperties.isResetEnabled()) {
             warnings.add("APP_MAIL_SECURITY_RESET=true pero APP_CONTACT_FROM_EMAIL está vacío: "
                     + "nadie podrá restablecer la contraseña por correo.");
