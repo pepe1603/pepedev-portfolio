@@ -59,13 +59,13 @@ pepedev-portfolio/
 ├── api/                          # Spring Boot (Maven) · generado en start.spring.io
 │   └── src/main/java/dev/pepe1603/api/
 │       ├── config/           # SecurityConfig, RedisConfig, OpenAPIConfig, S3/Storage/PublicCache props, AdminBootstrap
-│       ├── controller/       # Auth, Public, Cv, Contact, FileServing y Admin* (proyectos, certificados, mensajes, perfil, storage, otp)
+│       ├── controller/       # Auth, Public, Cv, Contact, FileServing y Admin* (proyectos, certificados, mensajes, perfil, storage, cuenta, totp)
 │       ├── dto/              # admin, auth, common, contact, publicapi
 │       ├── entity/           # User, Profile, Project, Certificate, Message, AuditEntry, AuthSession, StorageFile (+ Skill, Experience, GalleryImage: JSONB)
 │       ├── enums/
 │       ├── exception/        # ApiExceptionHandler y *RateLimitedException
 │       ├── repository/
-│       ├── security/         # JWT (filtro, servicio, blacklist), rate limiters, OTP y reset de contraseña en Redis
+│       ├── security/         # JWT (filtro, servicio, blacklist), rate limiters, TOTP (secreto cifrado, códigos de recuperación), OTP de cambio de email y reset de contraseña en Redis
 │       ├── service/          # negocio, StorageService, correo (MailService + plantillas), auditoría, caché pública
 │       ├── util/ · validation/ · web/   # LocalizedText, validadores, JsonErrorController
 │       └── PortfolioApiApplication.java
@@ -146,7 +146,7 @@ volver al commit anterior y reconstruir. Runbook completo en [PRODUCCION.md](PRO
 
 - Login CRM: BCrypt, JWT access corto (~15 min) + refresh rotativo httpOnly;
   denylist de refresh revocados en Redis; rate limit por Redis (ventana fija) en login (por IP y por email), reset de contraseña (por IP),
-  contacto (por IP) y enfriamiento del reenvío de OTP; devuelven `429` + `Retry-After`.
+  contacto (por IP); devuelven `429` + `Retry-After`.
   Las rutas son `/auth/**`, sin prefijo `/api`.
 - Acceso por teclas combinadas = discreción de UI únicamente; la seguridad real es backend.
 - CORS whitelist por variable de entorno; headers de seguridad en proxy y API.

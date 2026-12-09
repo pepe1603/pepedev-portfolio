@@ -78,7 +78,7 @@ Códigos de error más comunes por familia:
 | `409` | conflicto (slug de project ya existe) |
 | `413` | fichero mayor que el límite (5/10 MB negocio, 15/20 MB contenedor) — título RFC 9110 `Content Too Large` |
 | `415` | tipo de fichero no permitido |
-| `429` | rate limit de login, reset, contacto o reenvío de OTP (con `Retry-After`) |
+| `429` | rate limit de login, reset o contacto (con `Retry-After`) |
 | `503` | Redis (rate limits, OTP, blacklist) no responde en 2 s: se falla cerrado, con `Retry-After: 5` |
 
 ## Rate limiting
@@ -359,7 +359,7 @@ la fecha, la IP y el `User-Agent`.
 
 ### Cuando el correo no llega
 
-Todos los correos de la API (contacto, acuse, OTP, reset y avisos de sesión) son **best-effort**:
+Todos los correos de la API (contacto, acuse, código de cambio de email, reset y avisos de sesión) son **best-effort**:
 el fallo se registra en el log y la petición responde con normalidad. No hay reintentos, ni cola, ni
 bandeja de salida, ni aviso al usuario de que su correo no salió. Concretamente:
 

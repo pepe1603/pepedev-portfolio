@@ -3,7 +3,7 @@
 
 > Estado: vigente. La fuente de verdad del esquema son las migraciones Flyway
 > (`api/src/main/resources/db/migration/`, base en `V1__init.sql`); este documento explica
-> las decisiones de diseño. Las columnas posteriores (V2–V7) están en sus migraciones.
+> las decisiones de diseño. Las columnas posteriores (V2–V8) están en sus migraciones.
 
 ## Reglas que aplican a todo el modelo
 
@@ -122,7 +122,9 @@ No son contenido; definición exacta en sus migraciones.
 - `auth_sessions` (V5): sesiones activas (`session_id`, FK a `users`, `refresh_jti`, caducidad, revocación, IP y User-Agent).
 - `storage_files` (V7): uso declarado de cada fichero del bucket (`file_name` PK, `use`).
 
-El modelo son por tanto **8 tablas**: 5 de dominio (`users`, `profile`, `projects`, `certificates`, `messages`) y las 3 de soporte. V4 y V6 añaden columnas a `users`; V2 un índice.
+El modelo son por tanto **8 tablas**: 5 de dominio (`users`, `profile`, `projects`, `certificates`, `messages`) y las 3 de soporte. V4, V6 y V8 añaden columnas a `users`; V2 un índice.
+
+`V8__users_totp` (segundo factor): `totp_secret` (cifrado AES-GCM), `totp_enabled`, `totp_last_step` (anti-reutilización de código) y `totp_recovery_hashes` (SHA-256 de los códigos de recuperación, separados por coma; gastar uno = quitarlo). Todas con default, así que la migración es segura sobre una BD con datos.
 
 ## Índices
 

@@ -126,14 +126,14 @@ miedo:
 | Un SMTP atascado no alarga la respuesta del reset | `PasswordResetServiceTest.smtpAtasgadoNoAlargaLaRespuestaDelReset` |
 | Un endpoint público está en la cadena de seguridad | `SecurityPublicPathsTest` |
 
-255 tests en total. `./mvnw -o clean test` desde `api/`.
+266 tests en total. `./mvnw -o clean test` desde `api/`.
 
 ## 9. Referencia rápida
 
 ```
 MailService (canSend, sendAsync, apagar)
   ├── ContactService        → contacto al admin + acuse al visitante
-  ├── OtpService            → código de acceso (crear challenge y reenviar)
+  ├── OtpService            → código de cambio de email (el login ya no usa correo: es TOTP)
   ├── PasswordResetService  → enlace de restablecimiento
   └── SecurityNotificationService → avisos de acceso nuevo y de cierre de sesión
 ```

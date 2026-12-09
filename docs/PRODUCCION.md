@@ -31,6 +31,7 @@ Copiar de `.env.example` y **ajustar**:
 | `APP_JWT_SECRET` / `APP_JWT_REFRESH_SECRET` | `openssl rand -base64 64` (dos **distintos**) | **rotar antes de exponer**; rotar = invalidar refresh |
 | `APP_JWT_REFRESH_COOKIE_SECURE` | **`true`** | imprescindible con HTTPS (la cookie solo viaja por TLS) |
 | `APP_CORS_ALLOWED_ORIGINS` | `https://pepe1603.dev` (+ staging si aplica) | origin(s) real(es), separados por coma; **sin** `http://localhost:3000` |
+| `APP_AUTH_TOTP_KEY` | `openssl rand -base64 32` | cifra el secreto TOTP. **Definirla aparte**: si falta se usa `APP_JWT_SECRET` y rotar el JWT obligaría a reactivar el TOTP. Cambiarla después invalida los secretos ya guardados (los códigos de recuperación siguen valiendo) |
 | `APP_ADMIN_EMAIL` / `APP_ADMIN_SECRET` | credenciales admin reales | AdminBootstrap solo crea al admin si `users` está vacía |
 | `SPRING_MAIL_*` | SMTP Resend en producción | `MAIL_HOST=smtp.resend.com`, `MAIL_USERNAME=resend` |
 | `APP_CONTACT_DEST_EMAIL` / `APP_CONTACT_FROM_EMAIL` | buzón destino + remitente verificado en Resend | si `FROM` vacío: no se notifica por mail (best-effort) |
@@ -87,10 +88,16 @@ Checklist de seguridad visible en la respuesta del login:
 - acceso por `http://` redirigido a `https://` (cortesía de Caddy) ✔
 - `/swagger-ui.html` y `/actuator` no accesibles desde fuera ✔
 
+Segundo factor (hacer **justo después** del primer login, no antes de verificar el sitio):
+1. Ajustes → Seguridad → activar TOTP (QR con Google Authenticator u otra app).
+2. Guardar los 10 códigos de recuperación **fuera del VPS** (se muestran una sola vez).
+3. Cerrar sesión y entrar de nuevo para comprobar que pide el código.
+Sin móvil ni códigos: `UPDATE users SET totp_enabled = false WHERE email = '...'` (ver docs/API.md).
+
 ## 6. Operación
 
 - **Actualización**: `git pull` → `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
-  Flyway aplica migraciones nuevas en arranque (`ddl-auto: validate`; las migraciones
+  Flyway aplica migraciones nuevas en arranque (la última es `V8__users_totp`; una BD nueva las aplica todas, una existente solo las que falten) (`ddl-auto: validate`; las migraciones
   **son inmutables**: nunca editar una ya aplicada).
 - **Ficheros**: viven en el bucket, no en el servidor. El borrado de huérfanos es
   best-effort (tras el cambio en BD). Ya no hay un `find` de ficheros de más de 90 días: lo
