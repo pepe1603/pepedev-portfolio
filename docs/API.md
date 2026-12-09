@@ -1,6 +1,6 @@
 # Contrato de API — pepedev-portfolio
 
-> Fuente de verdad del Bloque 7 (verificado contra el código y la app en ejecución).
+> Contrato de la API (verificado contra el código y la app en ejecución).
 > Stack: Spring Boot 4.1.1 · Spring Framework 7.0.9 · Java 21 · PostgreSQL+JSONB · Redis · springdoc.
 > Base URL en dev: `http://localhost:8080`. Contrato vivo en `/v3/api-docs` (OpenAPI 3.1.0).
 > Swagger UI en `/swagger-ui.html`. Schemas documentados: `ApiProblemDetail` (envelope de
@@ -47,7 +47,7 @@ Todos los errores del contrato usan el mismo envelope JSON (UTF-8):
 | `detail` | mensaje en español, específico del caso |
 | `instance` | ruta del request que produjo el error |
 
-Nota: `type` (RFC 9455) equivale a `about:blank` en todos los casos y **no se serializa** por el
+Nota: `type` (RFC 9457) equivale a `about:blank` en todos los casos y **no se serializa** por el
 serializador de Spring (solo aparecería si fuera distinto del default).
 
 Reglas y extensiones:
@@ -78,7 +78,8 @@ Códigos de error más comunes por familia:
 | `409` | conflicto (slug de project ya existe) |
 | `413` | fichero mayor que el límite (5/10 MB negocio, 15/20 MB contenedor) — título RFC 9110 `Content Too Large` |
 | `415` | tipo de fichero no permitido |
-| `429` | rate limit de login o contacto (con `Retry-After`) |
+| `429` | rate limit de login, reset o contacto (con `Retry-After`) |
+| `503` | Redis (rate limits, OTP, blacklist) no responde en 2 s: se falla cerrado, con `Retry-After: 5` |
 
 ## Rate limiting
 
@@ -88,6 +89,7 @@ Todo con `INCR`+`EXPIRE` en Redis (ventana fija, `Retry-After` en segundos resta
 |---|---|---|
 | Login | `rl:login:ip:{ip}` | 5 fallos / 15 min (`APP_LOGIN_RATE_MAX_IP`, ventana `APP_LOGIN_RATE_WINDOW`) |
 | Login | `rl:login:email:{email}` | 10 fallos / 15 min (`APP_LOGIN_RATE_MAX_EMAIL`) |
+| Reset de contraseña | por IP (`/auth/reset/request`) | 5 solicitudes / 15 min (`APP_RESET_RATE_MAX_IP`, `APP_RESET_RATE_WINDOW`) |
 | Contacto | `rl:contact:ip:{ip}` | 5 envíos / 15 min (`APP_CONTACT_RATE_MAX_IP`, `APP_CONTACT_RATE_WINDOW`) |
 
 Notas: el login se **resetea al autenticar OK** (borra claves IP+email). El de contacto **no** se
@@ -103,36 +105,21 @@ IP afecta a cualquier email desde esa IP). `server.forward-headers-strategy: fra
 Público. Body: `{ "email": "...", "password": "..." }` (ambos obligatorios).
 - `200` → `{ "accessToken": "<jwt>", "tokenType": "Bearer", "expiresIn": 900 }`
   (Segundos) + `Set-Cookie: refresh_token=...; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=604800`.
-- `202` → `{ "challengeId": "<uuid>" }` cuando el OTP está activo para el usuario
-  (feature flag `APP_AUTH_OTP_ENABLED=true` **y** `users.otp_enabled`): no se emiten tokens
-  todavía, hay que llamar a `/auth/login/verify`.
-- `400` validación (con `errors[]`). `401` credenciales inválidas. `429` rate limit + `Retry-After`.
+- `202` → `{ "challengeId": "<uuid>", "method": "totp" }` cuando el usuario tiene TOTP activo
+  (`users.totp_enabled`): no se emiten tokens todavía, hay que llamar a `/auth/login/verify`.
+- `400` validación (con `errors[]`). `401` credenciales inválidas, con `remainingAttempts`
+  (intentos que quedan antes del bloqueo; el menor entre el límite por IP y por email).
+  `429` rate limit con `Retry-After` = segundos reales que faltan para que caduque el bloqueo.
 - Aviso por correo de **acceso nuevo** (opt-in, `APP_MAIL_SECURITY_LOGIN`): solo cuando la IP o el
   `User-Agent` no se habían usado antes en ninguna sesión del usuario, y no en cada login. No
   cambia la respuesta ni puede tumbarla: es best-effort.
 
 ### POST `/auth/login/verify`
-Público. Body: `{ "challengeId": "...", "code": "123456" }`.
+Público. Body: `{ "challengeId": "...", "code": "123456" }`. El código es el de 6 dígitos de la app
+autenticadora o un código de recuperación (`abcde-fghij`, un solo uso).
 - `200` → tokens + cookie, y aquí se registra la sesión y se actualiza `last_login_at`.
 - `400` validación. `401` challenge caducado (5 min por defecto), código incorrecto o
   intentos agotados (5 por defecto, `APP_AUTH_OTP_MAX_ATTEMPTS`).
-
-### POST `/auth/login/resend`
-Público. Body: `{ "challengeId": "..." }`. Sin `code`: no hace falta, el código sigue vivo.
-Para cuando el correo no llegó o fue a spam. El idioma sale de `Accept-Language`.
-- `202` → correo reencolado. No dice si el correo llegó, solo que se ha intentado.
-- `400` sin `challengeId`. `401` challenge inválido o caducado: hay que empezar el login otra vez.
-- `429` reenviado hace poco, con `Retry-After` en segundos (30 por defecto,
-  `APP_AUTH_OTP_RESEND_COOLDOWN`).
-- El reenvío genera un **código nuevo** y el anterior deja de valer: el store solo guarda el hash,
-  y es lo que espera cualquiera que acaba de pedir un reenvío. El `challengeId` no cambia y el
-  challenge **no se alarga**: el login sigue teniendo `APP_AUTH_OTP_TTL` (5 min) en total, no 5 min
-  por cada reenvío. Un reenvío a los 4:59 no sirve de nada, y por eso devuelve `401` en lugar de
-  mandar un código que muere nada más llegar.
-- Los reenvíos no renuevan los intentos: el contador de `APP_AUTH_OTP_MAX_ATTEMPTS` sigue siendo el
-  del challenge original, así que reenviar no es una forma de tener más de 5 intentos.
-- No filtra direcciones: se entra con el `challengeId`, no con un email. Quien tuviera ese UUID solo
-  puede escribirle a esa misma persona, con 30 s de enfriamiento y hasta que caduque.
 
 ### POST `/auth/refresh`
 Público. Usa la cookie `refresh_token`. Sin body.
@@ -179,8 +166,7 @@ Público. Body: `{ "email": "..." }`.
 - **Este endpoint es también el reenvío**: un botón de "reenviar" en el frontend llama aquí otra
   vez, no hace falta nada nuevo en la API. Cada llamada genera un token nuevo, y como la clave de
   Redis es el propio token, los enlaces anteriores siguen valiendo hasta que caduquen; el rate limit
-  por IP es lo que impide abusar del botón. En el OTP el reenvío sí necesitó endpoint propio
-  (`POST /auth/login/resend`), porque el challenge va por `challengeId` y no por email.
+  por IP es lo que impide abusar del botón.
 
 ### POST `/auth/reset/confirm`
 Público. Body: `{ "email": "...", "token": "...", "password": "..." }` (mínimo 8 caracteres).
@@ -235,7 +221,7 @@ Salvo `POST /admin/storage`, las respuestas devuelven la **entidad** (sin DTO ad
 `404` con `ResponseStatusException`. Escrituras con evict de caché pública solo si tocan algo
 **publicado** (listado + detalle, con slug viejo y nuevo si se renombra).
 
-**Auditoría (Sesión 2 develop)**: toda escritura de admin (proyectos, certificados, perfil,
+**Auditoría**: toda escritura de admin (proyectos, certificados, perfil,
 mensajes, subidas de storage) queda registrada en la tabla `audit_log`
 (actor `id`/`email` desde el JWT, `action` `CREATE|UPDATE|DELETE|READ|ARCHIVE|UPLOAD`,
 `resource_type`, `resource_id`, `detail`, `created_at`). Sin actor autenticado ⇒
@@ -273,13 +259,13 @@ La auditoría es write-only (sin endpoint de lectura) de momento.
   elimina **si y solo si** ningún otro registro lo referencia (limpieza de orfanatos).
 
 ### Messages
-- `GET /admin/messages?status=NEW|READ|ARCHIVED&page=0&size=20` — **paginado (Bloque 8)**:
+- `GET /admin/messages?status=NEW|READ|ARCHIVED&page=0&size=20` — **paginado**:
   respuesta `{items: Message[], page, size, totalElements, totalPages, last}`. `status`
   opcional (sin filtro → todo); orden fijo determinista `createdAt DESC, id DESC` (desempate
   por UUID v7). `page` 0-based (default `0`), `size` 1..100 (default `20`); `page<0` o
   `size` fuera de rango → `400`; `status` inválido → `400`.
 - `GET /admin/messages/{id}` → detalle (no muta estado). `DELETE` → `204`.
-- `GET /admin/messages/unread-count` → `200 {"count": N}` (**Sesión 2 develop**):
+- `GET /admin/messages/unread-count` → `200 {"count": N}`:
   contador de mensajes con status `NEW` para el badge del panel. Sin parámetros.
 - `PATCH /admin/messages/{id}/read` y `.../archive` → transiciones libres e idempotentes
   (any→READ / any→ARCHIVED; repetir = `200` no-op). Sin evicts de caché
@@ -298,8 +284,8 @@ La auditoría es write-only (sin endpoint de lectura) de momento.
 ### Storage (`POST /admin/storage?use={avatar|thumbnail|gallery|image|cv}`)
 Multipart: parte `file` **obligatoria** (`@RequestPart`) + `use` por **query o form field, nunca
 ambos** (si Spring recibe el mismo parámetro duplicado los une con coma → `400` "Uso no permitido").
-- `200` → `{ "url": "https://.../files/<uuid>.<ext>" }` (montado con `APP_STORAGE_PUBLIC_URL`);
-  la URL la sirve `GET /files/**`, que es **público** y hace de proxy del bucket S3 (MinIO no
+- `200` → `{ "url": "https://.../files/<uuid>.<ext>", "width": 400, "height": 400 }` (`width`/`height` `null` en PDF; url montada con `APP_STORAGE_PUBLIC_URL`);
+  la URL la sirve `GET /files/**`, que es **público** y hace de proxy del bucket S3 (el S3 no
   se expone). El bucket lo crea la API al arrancar; la configuración, en [STORAGE.md](STORAGE.md).
 - Validación por **magic bytes** (no extensión): `jpeg/png/webp`; `pdf` **solo para `cv`** → sino
   `415`. Tamaño `413`: 5 MB imágenes / 10 MB CV (y globales multipart 15/20 MB del contenedor).
@@ -309,6 +295,12 @@ ambos** (si Spring recibe el mismo parámetro duplicado los une con coma → `40
   editar un proyecto, certificado o el profile, `OrphanFileCleaner` elimina los ficheros que
   dejan de estar referenciados (última referencia perdida y nombre con patrón `UUID.(jpg|png|webp|pdf)`).
 
+- `GET /admin/storage/uses` → guía de usos admitidos: `[{ use, label, formats, recommendation }]`.
+- `GET /admin/storage?page=0&size=24` → objetos del bucket paginados (`size` 1..100, `{items, page, size, totalElements,
+  totalPages, last}`), más recientes primero; `400` si `page`/`size` fuera de rango.
+- `DELETE /admin/storage/{name}` → `204` (idempotente). `400` si `name` no es `<uuid>.<ext>` gestionado;
+  `409` si algún perfil/proyecto/certificado aún lo usa (el detalle dice dónde).
+
 ### Ficheros (`GET /files/{name}`)
 Público, sin autenticación. Proxy en streaming del objeto del bucket; no existe resource handler
 sobre disco desde que el almacenamiento es S3.
@@ -316,30 +308,37 @@ sobre disco desde que el almacenamiento es S3.
   `image/webp`, `application/pdf`), `Content-Length` y `ETag`; responde `304` si vuelve con
   `If-None-Match` igual.
 - `404` si el nombre no es `UUID.(jpg|png|webp|pdf)` (no se busca en el bucket) **o** si el objeto
-  no está. Un MinIO que no responde es `500`, para no confundirse con un fichero que no existe.
+  no está. Un S3 que no responde es `500`, para no confundirse con un fichero que no existe.
 - La forma de la URL es contrato: es la que está guardada en `avatarUrl`, `cvUrlEs/En`,
   `thumbnailUrl`, `gallery[].url` e `imageUrl`. Cambiarla obliga a migrar esas filas.
 
-### OTP (`PATCH /admin/otp`)
-- Body `{ "enabled": true | false }` → `204`. Activa/desactiva el segundo factor por email del
-  propio admin (columna `users.otp_enabled`). Solo surte efecto con el feature flag global
-  `APP_AUTH_OTP_ENABLED=true`; con el flag apagado el login sigue siendo de un solo paso.
-  `400` si falta `enabled`. Auditoría: `UPDATE` / `USER` con detalle `otp-enabled:<valor>`.
+### TOTP (`/admin/totp`)
+Segundo factor con app autenticadora (RFC 6238, SHA-1, 6 dígitos, 30 s) y 10 códigos de recuperación de
+un solo uso. Con el TOTP activo el login lo exige; no hay segundo factor por correo.
+- `GET` → `{ "enabled": bool, "recoveryCodesLeft": int }`.
+- `POST /setup` `{ "currentPassword" }` → `{ "secret", "otpauthUri" }`. Deja un secreto pendiente (no activo);
+  repetirlo lo sustituye. `409` si ya está activo.
+- `POST /enable` `{ "code" }` → `{ "codes": [...] }`: confirma con un código de la app y devuelve los códigos de
+  recuperación **una sola vez**. `400` si el código no vale.
+- `POST /recovery-codes` `{ "currentPassword" }` → `{ "codes": [...] }`: los anteriores dejan de valer.
+- `POST /disable` `{ "currentPassword" }` → `204`.
+- Errores de contraseña: `400` (incorrecta) o `429` (limitador del login), nunca `401`. Auditoría: `UPDATE` / `USER`.
+- El secreto se guarda cifrado (AES-GCM) con `APP_AUTH_TOTP_KEY` (o `APP_JWT_SECRET` si falta); cambiar la clave
+  obliga a reactivar el TOTP. Un código de la app no se acepta dos veces (`users.totp_last_step`).
+- Sin móvil ni códigos: `UPDATE users SET totp_enabled = false WHERE email = '...'`.
 
-## Hardening por entorno (Sesión 5)
+## Hardening por entorno
 
 Al arrancar, la API revisa la configuración y escribe `WARN` en el log (`StartupSecurityWarnings`):
 
 - `APP_JWT_SECRET` y `APP_JWT_REFRESH_SECRET` **deben ser distintos** y aleatorios por entorno
   (`openssl rand -base64 64`); avisa si coinciden o si parecen de desarrollo.
 - `APP_JWT_REFRESH_COOKIE_SECURE=true` en producción: la cookie de refresh solo viaja por HTTPS.
-- Si `APP_AUTH_OTP_ENABLED=true`, hace falta `APP_CONTACT_FROM_EMAIL` (remitente verificado)
-  para poder entregar los códigos.
 - Lo mismo para el correo de seguridad: con `APP_MAIL_SECURITY_RESET=true` o los avisos de sesión
   activos, sin `APP_CONTACT_FROM_EMAIL` no sale ningún correo.
 
-Variables de la sesión: `APP_FRONT_RESET_URL`, `APP_RESET_RATE_MAX_IP`, `APP_RESET_RATE_WINDOW`,
-`APP_AUTH_OTP_ENABLED`, `APP_AUTH_OTP_TTL`, `APP_AUTH_OTP_MAX_ATTEMPTS`, `APP_AUTH_OTP_RESEND_COOLDOWN`,
+Variables de este bloque: `APP_FRONT_RESET_URL`, `APP_RESET_RATE_MAX_IP`, `APP_RESET_RATE_WINDOW`,
+`APP_AUTH_OTP_TTL`, `APP_AUTH_OTP_MAX_ATTEMPTS`, `APP_AUTH_TOTP_KEY`,
 `APP_MAIL_SECURITY_LOGIN`,
 `APP_MAIL_SECURITY_LOGOUT`, `APP_MAIL_SECURITY_RESET` (ver `.env.example`).
 
@@ -360,7 +359,7 @@ la fecha, la IP y el `User-Agent`.
 
 ### Cuando el correo no llega
 
-Todos los correos de la API (contacto, acuse, OTP, reset y avisos de sesión) son **best-effort**:
+Todos los correos de la API (contacto, acuse, código de cambio de email, reset y avisos de sesión) son **best-effort**:
 el fallo se registra en el log y la petición responde con normalidad. No hay reintentos, ni cola, ni
 bandeja de salida, ni aviso al usuario de que su correo no salió. Concretamente:
 

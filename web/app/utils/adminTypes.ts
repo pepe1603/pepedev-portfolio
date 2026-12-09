@@ -345,6 +345,21 @@ export function messageStatusLabel(status: MessageStatus): string {
 }
 
 /**
+ * Color e icono de cada estado: azul = pendiente de atender, verde = ya visto,
+ * gris = fuera de la bandeja. El rojo de la marca (primary) se reserva para el
+ * contador del sidebar.
+ */
+export function messageStatusColor(status: MessageStatus): 'info' | 'success' | 'neutral' {
+  if (status === 'NEW') return 'info'
+  return status === 'READ' ? 'success' : 'neutral'
+}
+
+export function messageStatusIcon(status: MessageStatus): string {
+  if (status === 'NEW') return 'i-lucide-mail'
+  return status === 'READ' ? 'i-lucide-mail-open' : 'i-lucide-archive'
+}
+
+/**
  * Usos permitidos de POST /admin/storage. `image` es el genérico (imagen de
  * certificado); `cv` es el único que admite PDF.
  */

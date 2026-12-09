@@ -19,6 +19,7 @@ import { CARD_INTERACTIVA } from '~/utils/cardStyles'
 
 const api = useApi()
 const lang = useLang()
+const { t } = useI18n()
 
 // null = sin filtro ("Todos").
 const kind = ref<'certificate' | 'course' | null>(null)
@@ -40,10 +41,10 @@ const { data: certificates, error } = await useAsyncData(
 // Las etiquetas de la interfaz siguen en español (decisión de esta fase;
 // la traducción completa es la Fase 4), pero los VALORES del filtro son
 // los del contrato.
-const kindLabels: Record<string, string> = {
-  certificate: 'Certificado',
-  course: 'Curso'
-}
+const kindLabels = computed<Record<string, string>>(() => ({
+  certificate: t('certificates.kinds.certificate'),
+  course: t('certificates.kinds.course')
+}))
 
 // Los emisores salen de los resultados actuales: si kind ya está activo,
 // solo aparecen emisores de ese tipo. "Todos" siempre está a un click,
@@ -80,7 +81,7 @@ function metaLine(certificate: CertificatePublicDTO): string {
   const parts = [certificate.issuer]
 
   if (certificate.issueDate) parts.push(formatDate(certificate.issueDate))
-  if (certificate.expiryDate) parts.push(`hasta ${formatDate(certificate.expiryDate)}`)
+  if (certificate.expiryDate) parts.push(t('certificates.until', { date: formatDate(certificate.expiryDate) }))
 
   return parts.join(' · ')
 }
@@ -100,16 +101,16 @@ function closeCertificate() {
 }
 
 useSeoMeta({
-  title: 'Certificados — pepedev',
-  description: 'Certificados y cursos con su emisor, fecha y credencial.'
+  title: () => t('certificates.seoTitle'),
+  description: () => t('certificates.seoDescription')
 })
 </script>
 
 <template>
   <UPage>
     <UPageHeader
-      title="Certificados"
-      description="Certificados y cursos, filtrables por tipo y emisor."
+      :title="t('certificates.title')"
+      :description="t('certificates.description')"
     />
 
     <UPageBody>
@@ -118,18 +119,18 @@ useSeoMeta({
         color="error"
         variant="subtle"
         icon="i-lucide-cloud-off"
-        title="No se pudieron cargar los certificados"
-        description="La API no está respondiendo. Inténtalo de nuevo en unos segundos."
+        :title="t('certificates.loadError')"
+        :description="t('common.apiDown')"
         class="my-8"
       />
 
       <template v-else>
         <!-- Filtro por tipo -->
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-muted text-sm">Tipo:</span>
+          <span class="text-muted text-sm">{{ t('certificates.type') }}</span>
 
           <UButton
-            label="Todos"
+            :label="t('common.all')"
             size="xs"
             :color="!kind ? 'primary' : 'neutral'"
             :variant="!kind ? 'soft' : 'ghost'"
@@ -152,10 +153,10 @@ useSeoMeta({
           v-if="issuerOptions.length"
           class="mt-3 flex flex-wrap items-center gap-2"
         >
-          <span class="text-muted text-sm">Emisor:</span>
+          <span class="text-muted text-sm">{{ t('certificates.issuerLabel') }}</span>
 
           <UButton
-            label="Todos"
+            :label="t('common.all')"
             size="xs"
             :color="!issuer ? 'primary' : 'neutral'"
             :variant="!issuer ? 'soft' : 'ghost'"
@@ -179,8 +180,8 @@ useSeoMeta({
           color="neutral"
           variant="subtle"
           icon="i-lucide-award"
-          title="No hay certificados con esos filtros"
-          description="Prueba a quitar algún filtro."
+          :title="t('certificates.emptyTitle')"
+          :description="t('certificates.emptyHint')"
           class="my-8"
         />
 
@@ -198,7 +199,7 @@ useSeoMeta({
             }"
             role="button"
             tabindex="0"
-            :aria-label="`Ver detalles de ${certificate.title}`"
+            :aria-label="t('certificates.viewDetailsOf', { title: certificate.title })"
             @click="openCertificate(certificate)"
             @keydown.enter.prevent="openCertificate(certificate)"
             @keydown.space.prevent="openCertificate(certificate)"
@@ -239,7 +240,7 @@ useSeoMeta({
                     name="i-lucide-star"
                     class="mr-1 size-3 sm:size-4"
                   />
-                  Destacado
+                  {{ t('projects.featured') }}
                 </UBadge>
               </div>
             </div>
@@ -271,7 +272,7 @@ useSeoMeta({
               <div
                 class="mt-auto flex items-center gap-2 border-t border-default pt-3 text-sm font-medium text-primary"
               >
-                <span>Ver detalles</span>
+                <span>{{ t('certificates.viewDetails') }}</span>
                 <UIcon
                   name="i-lucide-arrow-right"
                   class="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
@@ -336,7 +337,7 @@ useSeoMeta({
                     name="i-lucide-star"
                     class="mr-1 size-3.5"
                   />
-                  Destacado
+                  {{ t('projects.featured') }}
                 </UBadge>
               </div>
 
@@ -344,7 +345,7 @@ useSeoMeta({
               <dl class="grid gap-4 sm:grid-cols-2">
                 <div class="flex flex-col gap-1">
                   <dt class="text-sm text-muted">
-                    Emisor
+                    {{ t('certificates.issuer') }}
                   </dt>
                   <dd class="font-medium text-highlighted">
                     {{ selectedCertificate.issuer }}
@@ -353,26 +354,26 @@ useSeoMeta({
 
                 <div class="flex flex-col gap-1">
                   <dt class="text-sm text-muted">
-                    Fecha de emisión
+                    {{ t('certificates.issueDate') }}
                   </dt>
                   <dd class="text-highlighted">
                     {{
                       selectedCertificate.issueDate
                         ? formatDate(selectedCertificate.issueDate)
-                        : 'No disponible'
+                        : t('certificates.notAvailable')
                     }}
                   </dd>
                 </div>
 
                 <div class="flex flex-col gap-1">
                   <dt class="text-sm text-muted">
-                    Fecha de expiración
+                    {{ t('certificates.expiryDate') }}
                   </dt>
                   <dd class="text-highlighted">
                     {{
                       selectedCertificate.expiryDate
                         ? formatDate(selectedCertificate.expiryDate)
-                        : 'Sin fecha de expiración'
+                        : t('certificates.noExpiry')
                     }}
                   </dd>
                 </div>
@@ -393,7 +394,7 @@ useSeoMeta({
                   trailing
                   block
                 >
-                  Ver credencial oficial
+                  {{ t('certificates.viewCredential') }}
                 </UButton>
               </div>
             </div>

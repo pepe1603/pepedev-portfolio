@@ -11,8 +11,17 @@
 // No toca las rutas públicas ni el layout público.
 // ======================================================================
 export default defineNuxtRouteMiddleware(async (to) => {
-  const isAdminArea = to.path === '/admin' || to.path.startsWith('/admin/')
-  const isLogin = to.path === '/login'
+  // i18n genera también /en/admin y /en/login; sin quitar el prefijo, /en/admin
+  // se saltaría esta guarda. El panel no se traduce: se devuelve a /admin.
+  // useLocalePath necesita el contexto de Nuxt: se pide antes del primer await.
+  const localePath = useLocalePath()
+  const path = to.path.replace(/^\/en(?=\/|$)/, '') || '/'
+  const isAdminArea = path === '/admin' || path.startsWith('/admin/')
+  const isLogin = path === '/login'
+
+  if (isAdminArea && path !== to.path) {
+    return navigateTo({ path, query: to.query, hash: to.hash }, { replace: true })
+  }
 
   if (!isAdminArea && !isLogin) {
     return
@@ -28,10 +37,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (isAdminArea) {
     if (!session.loggedIn.value) {
-      return navigateTo({ path: '/login', query: { redirect: to.fullPath } })
+      return navigateTo({ path: localePath('/login'), query: { redirect: to.fullPath } })
     }
     if (session.user.value?.role !== 'ADMIN') {
-      return navigateTo('/403')
+      return navigateTo(localePath('/403'))
     }
   }
 

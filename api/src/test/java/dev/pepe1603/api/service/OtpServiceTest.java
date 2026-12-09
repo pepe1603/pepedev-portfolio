@@ -47,16 +47,14 @@ class OtpServiceTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(otpProperties, "enabled", true);
         ReflectionTestUtils.setField(otpProperties, "ttlSeconds", 300L);
         ReflectionTestUtils.setField(otpProperties, "maxAttempts", 5);
-        ReflectionTestUtils.setField(otpProperties, "resendCooldownSeconds", 30L);
         given(messageSource.getMessage(anyString(), isNull(), any())).willReturn("Tu código de acceso");
         given(templateRenderer.renderOtpHtml(any(), any())).willReturn("<html>OTP</html>");
     }
 
     private OtpService service() {
-        return new OtpService(otpChallengeStore, otpProperties, userRepository, mailService("from@pepe.dev"),
+        return new OtpService(otpChallengeStore, otpProperties, mailService("from@pepe.dev"),
                 templateRenderer, messageSource);
     }
 
@@ -105,7 +103,7 @@ class OtpServiceTest {
                 .willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", hash("123456"))));
         given(userRepository.findByEmail("admin@pepe.dev")).willReturn(Optional.of(admin()));
 
-        assertThat(service().verify("challenge-1", "123456")).isPresent();
+        assertThat(service().consume("challenge-1", "123456")).isPresent();
 
         verify(otpChallengeStore).delete("challenge-1");
         verify(otpChallengeStore, never()).incrementAttempts(anyString());
@@ -117,7 +115,7 @@ class OtpServiceTest {
                 .willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", hash("123456"))));
         given(otpChallengeStore.incrementAttempts("challenge-1")).willReturn(1L);
 
-        assertThat(service().verify("challenge-1", "000000")).isEmpty();
+        assertThat(service().consume("challenge-1", "000000")).isEmpty();
 
         verify(otpChallengeStore).incrementAttempts("challenge-1");
         verify(otpChallengeStore, never()).delete(anyString());
@@ -129,7 +127,7 @@ class OtpServiceTest {
                 .willReturn(Optional.of(new OtpChallengeStore.OtpChallenge("admin@pepe.dev", hash("123456"))));
         given(otpChallengeStore.incrementAttempts("challenge-1")).willReturn(5L);
 
-        assertThat(service().verify("challenge-1", "000000")).isEmpty();
+        assertThat(service().consume("challenge-1", "000000")).isEmpty();
 
         verify(otpChallengeStore).delete("challenge-1");
     }
@@ -138,15 +136,15 @@ class OtpServiceTest {
     void verifyConChallengeCaducadoDevuelveVacio() {
         given(otpChallengeStore.peek("challenge-1")).willReturn(Optional.empty());
 
-        assertThat(service().verify("challenge-1", "123456")).isEmpty();
+        assertThat(service().consume("challenge-1", "123456")).isEmpty();
 
         verify(otpChallengeStore, never()).delete(anyString());
     }
 
     @Test
     void verifyConEntradasVaciasNoTocaRedis() {
-        assertThat(service().verify(" ", "123456")).isEmpty();
-        assertThat(service().verify("challenge-1", " ")).isEmpty();
+        assertThat(service().consume(" ", "123456")).isEmpty();
+        assertThat(service().consume("challenge-1", " ")).isEmpty();
 
         verify(otpChallengeStore, never()).peek(anyString());
     }
@@ -154,7 +152,7 @@ class OtpServiceTest {
     @Test
     void sinFromEmailNoEnviaCorreoPeroGuardaElChallenge() {
         given(otpChallengeStore.create(anyString(), anyString(), any())).willReturn("challenge-1");
-        OtpService service = new OtpService(otpChallengeStore, otpProperties, userRepository, mailService(""),
+        OtpService service = new OtpService(otpChallengeStore, otpProperties, mailService(""),
                 templateRenderer, messageSource);
 
         service.createChallenge("admin@pepe.dev", Locale.forLanguageTag("es"));
@@ -179,83 +177,6 @@ class OtpServiceTest {
             assertThat(challengeId).isEqualTo("challenge-1");
             assertThat(log.eventuallyErrorWith(new MailSendException("Mail server connection failed"))).isTrue();
         }
-    }
-
-    @Test
-    void elReenvioMandaUnCodigoNuevoYElAnteriorDejaDeValer() throws Exception {
-        dadoQueSePuedenCrearMensajes();
-        String emailNuevo = "admin@pepe.dev";
-        CaptorHash captorDelHash = new CaptorHash();
-        given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.empty());
-        // El store solo guarda el hash, así que el reenvío genera un código distinto.
-        given(otpChallengeStore.recode(anyString(), anyString())).willAnswer(invocation -> {
-            captorDelHash.value = invocation.getArgument(1);
-            return Optional.of(emailNuevo);
-        });
-        given(userRepository.findByEmail("admin@pepe.dev")).willReturn(Optional.of(admin()));
-
-        OtpService.OtpResendResult result = service().resend("c1", Locale.forLanguageTag("es"));
-
-        assertThat(result.status()).isEqualTo(OtpService.OtpResendResult.Status.RESENT);
-        String codigoNuevo = codigoDelCorreoEnviado();
-        // Lo que el store guardó es el hash del código que se mandó, no otro: eso es lo que
-        // verificará el cliente al introducir el código.
-        assertThat(captorDelHash.value).isEqualTo(hash(codigoNuevo));
-
-        given(otpChallengeStore.peek("c1"))
-                .willReturn(Optional.of(new OtpChallengeStore.OtpChallenge(emailNuevo, hash(codigoNuevo))));
-        assertThat(service().verify("c1", codigoNuevo)).isPresent();
-        // El código del primer correo, el que el usuario sigue teniendo abierto, ya no vale.
-        assertThat(service().verify("c1", "000000")).isEmpty();
-    }
-
-    @Test
-    void elReenvioDemasiadoProntoDiceCuantoEsperar() throws Exception {
-        dadoQueSePuedenCrearMensajes();
-        given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.of(18));
-
-        OtpService.OtpResendResult result = service().resend("c1", Locale.forLanguageTag("es"));
-
-        assertThat(result.status()).isEqualTo(OtpService.OtpResendResult.Status.TOO_SOON);
-        // Ni se cambia el código ni se manda correo: el botón solo tiene que esperar.
-        verify(otpChallengeStore, never()).recode(anyString(), anyString());
-        verify(mailSender, never()).send(any(MimeMessage.class));
-    }
-
-    @Test
-    void elReenvioDeUnChallengeCaducadoNoMandaCorreoNiRespondeQueNo() throws Exception {
-        dadoQueSePuedenCrearMensajes();
-        given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.empty());
-        given(otpChallengeStore.recode(eq("c1"), anyString())).willReturn(Optional.empty());
-
-        OtpService.OtpResendResult result = service().resend("c1", Locale.forLanguageTag("es"));
-
-        assertThat(result.status()).isEqualTo(OtpService.OtpResendResult.Status.NOT_FOUND);
-        verify(mailSender, never()).send(any(MimeMessage.class));
-    }
-
-    @Test
-    void elReenvioSinChallengeIdNoTocaRedisNiCorreo() throws Exception {
-        dadoQueSePuedenCrearMensajes();
-
-        assertThat(service().resend("  ", Locale.forLanguageTag("es")).status())
-                .isEqualTo(OtpService.OtpResendResult.Status.NOT_FOUND);
-        verify(otpChallengeStore, never()).claimResendWindow(anyString(), any(Duration.class));
-        verify(mailSender, never()).send(any(MimeMessage.class));
-    }
-
-    @Test
-    void elReenvioRespetaElIdiomaDeLaPeticion() throws Exception {
-        dadoQueSePuedenCrearMensajes();
-        given(otpChallengeStore.claimResendWindow("c1", Duration.ofSeconds(30))).willReturn(OptionalLong.empty());
-        given(otpChallengeStore.recode(eq("c1"), anyString())).willReturn(Optional.of("admin@pepe.dev"));
-        given(messageSource.getMessage("mail.otp.subject", null, new Locale("en"))).willReturn("Your access code");
-
-        service().resend("c1", Locale.ENGLISH);
-
-        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
-        verify(mailSender, timeout(2000)).send(captor.capture());
-        assertThat(captor.getValue().getSubject()).isEqualTo("Your access code");
     }
 
     /** Saca el código del texto plano del correo, que es lo que el usuario copia y pega. */
@@ -292,4 +213,5 @@ class OtpServiceTest {
 
         private String value;
     }
+
 }

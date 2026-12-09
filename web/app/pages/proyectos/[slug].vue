@@ -25,6 +25,8 @@ import { useTechIcons } from '~/composables/useTechIcons'
 const route = useRoute()
 const api = useApi()
 const lang = useLang()
+const { t } = useI18n()
+const localePath = useLocalePath()
 const { getTechIcon } = useTechIcons()
 
 const slug = computed(() => String(route.params.slug))
@@ -44,7 +46,7 @@ const { data: project, error: fetchError } = await useAsyncData(
 if (unwrapApiError(fetchError.value)?.status === 404) {
   throw createError({
     statusCode: 404,
-    statusMessage: 'Este proyecto no existe o no está publicado.'
+    statusMessage: t('project.notFound')
   })
 }
 
@@ -71,14 +73,14 @@ const period = computed(() => {
   const to = (iso: string) => formatter.format(new Date(`${iso}T00:00:00`))
 
   if (p.periodStart && p.periodEnd) return `${to(p.periodStart)} — ${to(p.periodEnd)}`
-  if (p.periodStart) return `${to(p.periodStart)} — ${locale === 'en' ? 'present' : 'actualidad'}`
+  if (p.periodStart) return `${to(p.periodStart)} — ${t('project.present')}`
 
   return to(p.periodEnd as string)
 })
 
 useSeoMeta({
-  title: () => (project.value ? `${project.value.title} — pepedev` : 'Proyecto — pepedev'),
-  description: () => project.value?.summary ?? 'Detalle del proyecto.',
+  title: () => (project.value ? `${project.value.title} — pepedev` : t('project.seoTitle')),
+  description: () => project.value?.summary ?? t('project.seoDescription'),
   ogType: 'article',
   // La miniatura del propio proyecto como imagen social; sin ella se
   // queda con el og:url global, sin imagen inventada.
@@ -89,7 +91,7 @@ useSeoMeta({
 <template>
   <UPage>
     <UPageHeader
-      :title="project?.title ?? 'Proyecto'"
+      :title="project?.title ?? t('project.fallbackTitle')"
       :description="project?.subtitle"
     />
 
@@ -99,8 +101,8 @@ useSeoMeta({
         color="error"
         variant="subtle"
         icon="i-lucide-cloud-off"
-        title="No se pudo cargar el proyecto"
-        description="La API no está respondiendo. Inténtalo de nuevo en unos segundos."
+        :title="t('project.loadError')"
+        :description="t('common.apiDown')"
         class="my-8"
       />
 
@@ -110,7 +112,7 @@ useSeoMeta({
       >
         <!-- Información general -->
         <section
-          aria-label="Información del proyecto"
+          :aria-label="t('project.infoLabel')"
           class="flex flex-col gap-5"
         >
           <div class="flex flex-wrap items-center gap-2">
@@ -124,7 +126,7 @@ useSeoMeta({
                 name="i-lucide-star"
                 class="mr-1 size-3.5"
               />
-              Destacado
+              {{ t('projects.featured') }}
             </UBadge>
 
             <span
@@ -140,7 +142,7 @@ useSeoMeta({
           </div>
           <div v-if="project.stack.length" class="flex flex-col gap-3">
             <span class="text-xs font-medium uppercase tracking-wider text-muted">
-              Stack tecnológico
+              {{ t('project.stack') }}
             </span>
             <div class="flex flex-wrap gap-2">
               <UTooltip
@@ -176,7 +178,7 @@ useSeoMeta({
         <!-- Descripción completa -->
         <section
           v-if="descriptionHtml"
-          aria-label="Descripción del proyecto"
+          :aria-label="t('project.descLabel')"
           class="min-w-0"
         >
           <!-- eslint-disable vue/no-v-html -- descriptionHtml ya pasó por DOMPurify (ver cabecera del script). -->
@@ -210,14 +212,14 @@ useSeoMeta({
         <section
           v-if="project.gallery.length"
           class="flex flex-col gap-4"
-          aria-label="Galería del proyecto"
+          :aria-label="t('project.galleryLabel')"
         >
           <div class="flex flex-col gap-1">
             <h2 class="text-xl font-semibold tracking-tight text-highlighted">
-              Galería
+              {{ t('project.gallery') }}
             </h2>
             <p class="text-sm text-muted">
-              Imágenes adicionales del proyecto.
+              {{ t('project.galleryDesc') }}
             </p>
           </div>
 
@@ -231,14 +233,14 @@ useSeoMeta({
         <section
           v-if="project.repoUrl || project.demoUrl"
           class="flex flex-col gap-4 rounded-2xl border border-default bg-elevated/50 p-4 sm:p-6"
-          aria-label="Enlaces del proyecto"
+          :aria-label="t('project.linksLabel')"
         >
           <div class="flex flex-col gap-1">
             <h2 class="font-semibold text-highlighted">
-              Explora el proyecto
+              {{ t('project.explore') }}
             </h2>
             <p class="text-sm text-muted">
-              Consulta el código fuente o visita la versión disponible.
+              {{ t('project.linksDesc') }}
             </p>
           </div>
 
@@ -248,7 +250,7 @@ useSeoMeta({
               :to="project.repoUrl"
               target="_blank"
               rel="noopener noreferrer"
-              label="Ver repositorio"
+              :label="t('project.repo')"
               icon="i-lucide-github"
               color="neutral"
               variant="outline"
@@ -265,7 +267,7 @@ useSeoMeta({
                 :to="project.demoUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                label="Ver demo"
+                :label="t('project.demo')"
                 icon="i-lucide-external-link"
                 size="lg"
                 block
@@ -273,7 +275,7 @@ useSeoMeta({
               />
               <UButton
                 icon="i-lucide-qr-code"
-                aria-label="Mostrar QR"
+                :aria-label="t('project.showQr')"
                 color="neutral"
                 variant="outline"
                 size="lg"
@@ -291,14 +293,14 @@ useSeoMeta({
               <div class="w-full max-w-sm rounded-2xl border border-default bg-default p-6 shadow-xl">
                 <div class="flex items-center justify-between">
                   <h3 class="font-semibold text-highlighted">
-                    Código QR del demo
+                    {{ t('project.qrTitle') }}
                   </h3>
                   <UButton
                     icon="i-lucide-x"
                     color="neutral"
                     variant="ghost"
                     square
-                    aria-label="Cerrar"
+                    :aria-label="t('common.close')"
                     @click="qrOpen = false"
                   />
                 </div>
@@ -314,7 +316,7 @@ useSeoMeta({
                 </p>
                 <div class="mt-4 flex justify-end">
                   <UButton
-                    label="Cerrar"
+                    :label="t('common.close')"
                     color="neutral"
                     variant="soft"
                     @click="qrOpen = false"
@@ -328,12 +330,12 @@ useSeoMeta({
         <!-- Volver al listado -->
         <div class="border-t border-default pt-6">
           <UButton
-            to="/proyectos"
+            :to="localePath('/proyectos')"
             color="neutral"
             variant="ghost"
             icon="i-lucide-arrow-left"
           >
-            Volver a todos los proyectos
+            {{ t('project.backAll') }}
           </UButton>
         </div>
       </article>

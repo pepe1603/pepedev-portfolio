@@ -1,4 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+// El tsconfig de este fichero no carga @types/node; solo se lee process.env.
+declare const process: { env: Record<string, string | undefined> }
+
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
@@ -9,8 +12,40 @@ export default defineNuxtConfig({
     '@vueuse/motion/nuxt',
     'vue3-carousel-nuxt',
     'nuxt-auth-utils',
-    'nuxt-qrcode'
+    'nuxt-qrcode',
+    '@nuxtjs/i18n'
   ],
+
+  // ES es el idioma por defecto y vive en `/`; EN cuelga de `/en/...`. Los JSON
+  // se cargan en diferido desde i18n/locales. useLang() es un alias de
+  // useI18n().locale, así que useApi sigue mandando 'es' | 'en' a la API.
+  i18n: {
+    locales: [
+      { code: 'es', language: 'es-ES', name: 'Español', file: 'es.json' },
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' }
+    ],
+    defaultLocale: 'es',
+    strategy: 'prefix_except_default',
+    baseUrl: process.env.NUXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
+    // El panel no se traduce: sin ruta /en/admin y fuera de la detección de idioma.
+    customRoutes: 'config',
+    pages: {
+      'admin/ajustes/index': false,
+      'admin/certificados/[id]': false,
+      'admin/certificados/index': false,
+      'admin/certificados/nuevo': false,
+      'admin/index': false,
+      'admin/medios/index': false,
+      'admin/mensajes/index': false,
+      'admin/perfil/index': false,
+      'admin/proyectos/[id]': false,
+      'admin/proyectos/index': false,
+      'admin/proyectos/nuevo': false,
+      'admin/tecnologias/iconos/index': false,
+      'admin/tecnologias/index': false
+    },
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'no prefix', alwaysRedirect: true }
+  },
 
   // Sin pathPrefix, una seccion en components/sections/HeroSection.vue se
   // importa como <HeroSection /> y no como <SectionsHeroSection />.
@@ -114,6 +149,9 @@ export default defineNuxtConfig({
     // despues del redirect, asi que van los dos.
     // localhost:8080 va porque las URLs que la API devuelve (avatar, miniatura,
     // galeria) apuntan a su propio host via APP_STORAGE_PUBLIC_URL.
-    domains: ['4kwallpapers.com', 'picsum.photos', 'fastly.picsum.photos', 'localhost:8080']
+    // En producción las imágenes salen de files.<dominio> (Garage, bucket público): ese host
+    // llega por NUXT_IMAGE_DOMAINS al compilar (lista separada por comas).
+    domains: ['4kwallpapers.com', 'picsum.photos', 'fastly.picsum.photos', 'localhost:8080',
+      ...(process.env.NUXT_IMAGE_DOMAINS ?? '').split(',').map(d => d.trim()).filter(Boolean)]
   }
 })

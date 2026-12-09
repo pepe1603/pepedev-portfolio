@@ -19,6 +19,7 @@ import { TECH_ICON_FALLBACK, techIcon } from '~/utils/techIcons'
 import { CARD_INTERACTIVA } from '~/utils/cardStyles'
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Tecnologías · Admin' })
 
 const api = useAdminApi()
 const { notify } = useAppNotify()
@@ -434,6 +435,8 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
           <ColorModeToggle />
           <UButton
             label="Añadir tecnología"
+            aria-label="Añadir tecnología"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-plus"
             :disabled="atLimit"
             :title="atLimit ? `El perfil ya tiene ${MAX_SKILLS} tecnologías, el máximo de la API` : undefined"
@@ -589,7 +592,7 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
              las paginas con listado. Esta tabla cabe a 390 px, pero se
              uniforma con proyectos/certificados/mensajes: mismas tarjetas,
              mismas acciones abajo. -->
-        <div class="flex flex-col gap-3 lg:hidden">
+        <div class="flex flex-col gap-3 xl:hidden">
           <UCard
             v-for="skill in visibleSkills"
             :key="`${skill.name}|${skill.category}`"
@@ -666,15 +669,24 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
         </div>
 
         <UTable
-          class="hidden rounded-xl border border-default lg:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
+          class="hidden rounded-xl border border-default xl:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
           :data="visibleSkills"
           :columns="columns"
           aria-label="Listado de tecnologías"
         >
           <template #name-cell="{ row }">
-            <span class="font-medium text-highlighted">
-              {{ row.original.name }}
-            </span>
+            <div class="flex items-center gap-3">
+              <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated">
+                <UIcon
+                  :name="techIcon(row.original.name)"
+                  class="size-4"
+                  aria-hidden="true"
+                />
+              </div>
+              <span class="font-medium text-highlighted">
+                {{ row.original.name }}
+              </span>
+            </div>
           </template>
 
           <template #category-cell="{ row }">

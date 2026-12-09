@@ -48,6 +48,18 @@ public class User {
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 0;
 
-    @Column(name = "otp_enabled", nullable = false)
-    private Boolean otpEnabled = Boolean.FALSE;
+    /** Secreto TOTP cifrado (AES-GCM, base64). Con totp_enabled=false es un alta a medio confirmar. */
+    @Column(name = "totp_secret")
+    private String totpSecret;
+
+    @Column(name = "totp_enabled", nullable = false)
+    private Boolean totpEnabled = Boolean.FALSE;
+
+    /** Último intervalo de 30 s aceptado: un código ya usado no vale dos veces. */
+    @Column(name = "totp_last_step", nullable = false)
+    private Long totpLastStep = 0L;
+
+    /** Hashes SHA-256 de los códigos de recuperación que quedan, separados por coma. */
+    @Column(name = "totp_recovery_hashes")
+    private String totpRecoveryHashes;
 }

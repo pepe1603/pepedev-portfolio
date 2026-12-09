@@ -16,6 +16,7 @@
     "@nuxt/fonts": "^0.14.0",
     "@nuxt/image": "^2.1.0",
     "@nuxt/ui": "^4.11.2",
+    "@nuxtjs/i18n": "^10.7.0",
     "@vueuse/motion": "^3.0.3",
     "isomorphic-dompurify": "^4.5.0",
     "marked": "^18.1.0",

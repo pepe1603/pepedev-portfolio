@@ -18,6 +18,7 @@
 const api = useApi()
 const lang = useLang()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 
 const { data: profile, error } = await useAsyncData(
   'landing-profile',
@@ -28,8 +29,8 @@ const { data: profile, error } = await useAsyncData(
 useSeoMeta({
   title: () => profile.value
     ? `${profile.value.fullName} — ${profile.value.headline}`
-    : 'pepedev — Portfolio',
-  description: () => profile.value?.headline ?? 'Proyectos, certificados y contacto.',
+    : t('seo.title'),
+  description: () => profile.value?.headline ?? t('seo.description'),
   // El avatar real del perfil como imagen social; si no hay, la página
   // queda con el og:url global sin imagen, que es preferible a una
   // imagen inventada.
@@ -77,6 +78,8 @@ useHead({
   ]
 })
 
+const cvLink = useCvLink(profile)
+
 const contactLinks = computed(() => {
   const p = profile.value
   if (!p) return []
@@ -96,16 +99,9 @@ const contactLinks = computed(() => {
           icon: 'i-simple-icons-linkedin'
         }
       : null,
-    p.emailPublic
-      ? {
-          label: 'Correo electrónico',
-          to: `mailto:${p.emailPublic}`,
-          icon: 'i-lucide-mail'
-        }
-      : null,
     p.websiteUrl
       ? {
-          label: 'Sitio web',
+          label: t('contact.website'),
           to: p.websiteUrl,
           icon: 'i-lucide-globe'
         }
@@ -121,8 +117,8 @@ const contactLinks = computed(() => {
       color="error"
       variant="subtle"
       icon="i-lucide-cloud-off"
-      title="No se pudo cargar el perfil"
-      description="La API no está respondiendo. Inténtalo de nuevo en unos segundos."
+      :title="t('profile.loadError')"
+      :description="t('common.apiDown')"
       class="my-8"
     />
 
@@ -150,6 +146,9 @@ const contactLinks = computed(() => {
         <RevealOnScroll animation="blur">
           <ContactSection
             :links="contactLinks"
+            :email="profile.emailPublic ?? undefined"
+            :location="profile.location ?? undefined"
+            :cv-url="cvLink ?? undefined"
           />
         </RevealOnScroll>
       </div>

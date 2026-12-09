@@ -19,30 +19,33 @@ defineProps<{
 // Los tres CTA de la navegación pública. Contacto es un ancla de esta
 // misma página (id="contacto" en ContactSection), no una ruta: no existe
 // /contacto en el portfolio.
-const links = [
+const { t } = useI18n()
+const localePath = useLocalePath()
+
+const links = computed(() => [
   {
-    label: 'Ver proyectos',
-    to: '/proyectos',
+    label: t('hero.viewProjects'),
+    to: localePath('/proyectos'),
     size: 'lg' as const,
     icon: 'i-lucide-folder-kanban'
   },
   {
-    label: 'Certificados',
-    to: '/certificados',
+    label: t('nav.certificates'),
+    to: localePath('/certificados'),
     size: 'lg' as const,
     color: 'neutral' as const,
     variant: 'outline' as const,
     icon: 'i-lucide-award'
   },
   {
-    label: 'Contacto',
-    to: '/#contacto',
+    label: t('nav.contact'),
+    to: localePath('/#contacto'),
     size: 'lg' as const,
     color: 'neutral' as const,
     variant: 'outline' as const,
     icon: 'i-lucide-mail'
   }
-]
+])
 </script>
 
 <template>
@@ -74,7 +77,7 @@ const links = [
           name="i-lucide-code-2"
           class="size-4 text-primary"
         />
-        Portfolio de desarrollo
+        {{ t('hero.badge') }}
       </span>
     </template>
 
@@ -89,8 +92,7 @@ const links = [
 
     <template #description>
       <p class="mx-auto max-w-xl text-pretty">
-        Explora mis proyectos y las tecnologías que utilizo
-        para construir soluciones de software.
+        {{ t('hero.description') }}
       </p>
     </template>
   </UPageHero>

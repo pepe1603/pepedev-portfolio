@@ -11,15 +11,19 @@
 // que un buscador deba ofrecer aquí. Se refuerza con el Disallow de
 // robots.txt (ver server/routes/robots.txt.ts).
 useSeoMeta({ robots: 'noindex, nofollow' })
+const { t } = useI18n()
+const localePath = useLocalePath()
 // ======================================================================
 </script>
 
 <template>
   <div class="flex min-h-svh flex-col items-center justify-center gap-6 p-4">
+    <LocaleMenu class="absolute end-4 top-4" />
+
     <NuxtLink
-      to="/"
+      :to="localePath('/')"
       class="flex items-center gap-2"
-      aria-label="Volver al portfolio"
+      :aria-label="t('auth.backToPortfolio')"
     >
       <UIcon
         name="i-lucide-code-xml"

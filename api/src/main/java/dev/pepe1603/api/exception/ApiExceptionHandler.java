@@ -5,6 +5,10 @@ import dev.pepe1603.api.exception.LoginRateLimitedException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -26,6 +30,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(ResponseStatusException.class)
     protected ResponseEntity<Object> handleResponseStatus(ResponseStatusException ex, WebRequest request) {
@@ -51,11 +57,27 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleBadCredentials(BadCredentialsException ex, WebRequest request) {
         ProblemDetail body = createProblemDetail(ex, HttpStatus.UNAUTHORIZED,
                 "Credenciales inválidas", null, null, request);
+        if (ex instanceof LoginFailedException failed) {
+            body.setProperty("remainingAttempts", failed.getRemainingAttempts());
+        }
         return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.UNAUTHORIZED, request);
     }
 
-    @ExceptionHandler({LoginRateLimitedException.class, ContactRateLimitedException.class,
-            OtpResendTooSoonException.class})
+    /**
+     * Redis (rate limits, OTP, blacklist) no responde. Se falla cerrado con 503 en vez de dejar pasar
+     * sin límites ni dejar la petición colgada: es un fallo del servidor, no del cliente.
+     */
+    @ExceptionHandler({QueryTimeoutException.class, RedisConnectionFailureException.class})
+    protected ResponseEntity<Object> handleBackendUnavailable(RuntimeException ex, WebRequest request) {
+        log.warn("Dependencia no disponible (Redis): {}", ex.getMessage());
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, "5");
+        ProblemDetail body = createProblemDetail(ex, HttpStatus.SERVICE_UNAVAILABLE,
+                "Servicio temporalmente no disponible. Inténtalo de nuevo en unos segundos", null, null, request);
+        return handleExceptionInternal(ex, body, headers, HttpStatus.SERVICE_UNAVAILABLE, request);
+    }
+
+    @ExceptionHandler({LoginRateLimitedException.class, ContactRateLimitedException.class})
     protected ResponseEntity<Object> handleRateLimited(RuntimeException ex, WebRequest request) {
         RateLimitedException limited = (RateLimitedException) ex;
         HttpHeaders headers = new HttpHeaders();

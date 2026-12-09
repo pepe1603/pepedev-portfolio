@@ -16,7 +16,10 @@ import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Recuperar contraseña — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const waitLabel = useWaitLabel()
+const localePath = useLocalePath()
+useSeoMeta({ title: t('auth.recover.seoTitle'), robots: 'noindex' })
 
 const auth = useAuthApi()
 
@@ -24,8 +27,8 @@ const fields: AuthFormField[] = [
   {
     name: 'email',
     type: 'email',
-    label: 'Email',
-    placeholder: 'tu@email.com',
+    label: t('auth.email'),
+    placeholder: t('auth.emailPh'),
     required: true,
     autocomplete: 'username',
     autofocus: true
@@ -33,7 +36,7 @@ const fields: AuthFormField[] = [
 ]
 
 const schema = z.object({
-  email: z.email('Introduce un email válido')
+  email: z.email(t('auth.errEmail'))
 })
 type Schema = z.output<typeof schema>
 
@@ -43,8 +46,57 @@ const sentTo = ref('')
 const formError = ref('')
 
 const sentDescription = computed(() => sentTo.value
-  ? `Si ${sentTo.value} está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.`
-  : 'Si el email está registrado, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.')
+  ? t('auth.recover.sentTo', { email: sentTo.value })
+  : t('auth.recover.sentGeneric'))
+
+// Reenvío: el correo puede tardar o caer en spam. El enfriamiento local evita
+// pulsar en bucle y gastar el límite por IP (APP_RESET_RATE_MAX_IP).
+const RESEND_COOLDOWN_SECONDS = 60
+// Una sola cuenta atrás para todo: el enfriamiento normal del reenvío (kind = null) y los
+// bloqueos del servidor, 'rate' (429) y 'down' (503). En los bloqueos el aviso cuenta en vivo
+// y se desactiva el botón de enviar o reenviar hasta que acabe.
+const cooldown = ref(0)
+const lockKind = ref<'rate' | 'down' | null>(null)
+const resending = ref(false)
+let cooldownTimer: ReturnType<typeof setInterval> | undefined
+
+function startCooldown(seconds: number, kind: 'rate' | 'down' | null = null) {
+  cooldown.value = seconds
+  lockKind.value = kind
+  clearInterval(cooldownTimer)
+  cooldownTimer = setInterval(() => {
+    cooldown.value -= 1
+    if (cooldown.value <= 0) {
+      clearInterval(cooldownTimer)
+      lockKind.value = null
+    }
+  }, 1000)
+}
+
+const lockMessage = computed(() => cooldown.value > 0 && lockKind.value
+  ? t(lockKind.value === 'down' ? 'auth.unavailableWait' : 'auth.recover.tooMany', { wait: waitLabel(cooldown.value) })
+  : '')
+const lockIcon = computed(() => lockKind.value === 'down' ? 'i-lucide-cloud-off' : 'i-lucide-lock')
+// Lo que se pinta en la alerta de error: el bloqueo vivo manda sobre el último error.
+const alertText = computed(() => lockMessage.value || formError.value)
+
+onBeforeUnmount(() => clearInterval(cooldownTimer))
+
+/** Mensaje de error de un fallo; en 429 y 503 arranca el bloqueo y no hace falta texto fijo. */
+function errorMessage(error: unknown) {
+  const problem = (error as ApiError).problem
+  // El 429 trae los segundos de espera en Retry-After, no en el body.
+  if (problem?.status === 429 && problem.retryAfter) {
+    startCooldown(problem.retryAfter, 'rate')
+    return ''
+  }
+  if (problem?.status === 503) {
+    // Spring manda Retry-After: 5; si no llegara, se usa el mismo valor.
+    startCooldown(problem.retryAfter ?? 5, 'down')
+    return ''
+  }
+  return t('auth.recover.failed')
+}
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   formError.value = ''
@@ -53,17 +105,33 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     await auth.requestPasswordReset(event.data.email)
     sentTo.value = event.data.email
     sent.value = true
+    startCooldown(RESEND_COOLDOWN_SECONDS)
   } catch (error) {
-    const problem = (error as ApiError).problem
-    // El 429 trae los segundos de espera en Retry-After, no en el body.
-    formError.value = problem?.status === 429 && problem.retryAfter
-      ? `Demasiadas solicitudes. Inténtalo de nuevo en ${problem.retryAfter} s.`
-      : problem?.detail ?? 'No se pudo enviar la solicitud'
+    formError.value = errorMessage(error)
+  }
+}
+
+async function resend() {
+  if (cooldown.value > 0 || resending.value) {
+    return
+  }
+  formError.value = ''
+  resending.value = true
+  try {
+    await auth.requestPasswordReset(sentTo.value)
+    startCooldown(RESEND_COOLDOWN_SECONDS)
+  } catch (error) {
+    formError.value = errorMessage(error)
+  } finally {
+    resending.value = false
   }
 }
 
 /** Vuelve al formulario para probar con otro email. */
 function reset() {
+  clearInterval(cooldownTimer)
+  cooldown.value = 0
+  lockKind.value = null
   sent.value = false
   sentTo.value = ''
   formError.value = ''
@@ -72,55 +140,90 @@ function reset() {
 
 <template>
   <UPageCard class="w-full max-w-md">
-    <UAlert
+    <div
       v-if="sent"
-      color="success"
-      variant="subtle"
-      icon="i-lucide-mail-check"
-      title="Revisa tu correo"
-      :description="sentDescription"
-      role="status"
-    />
+      class="flex flex-col gap-4"
+    >
+      <UAlert
+        color="success"
+        variant="subtle"
+        icon="i-lucide-mail-check"
+        :title="t('auth.recover.sentTitle')"
+        :description="sentDescription"
+        role="status"
+      />
+
+      <p class="text-muted text-center text-sm">
+        {{ t('auth.recover.spamHint') }}
+      </p>
+
+      <UAlert
+        v-if="alertText"
+        color="error"
+        variant="subtle"
+        :icon="lockMessage ? lockIcon : 'i-lucide-circle-x'"
+        :title="alertText"
+        role="alert"
+      />
+
+      <UButton
+        color="neutral"
+        variant="subtle"
+        block
+        icon="i-lucide-send"
+        :loading="resending"
+        :disabled="cooldown > 0"
+        :label="cooldown > 0 ? t('auth.recover.resendIn', { wait: waitLabel(cooldown) }) : t('auth.recover.resend')"
+        @click="resend"
+      />
+
+      <!-- Acción secundaria dentro del bloque de éxito, con icono y aspecto de botón. -->
+      <UButton
+        color="neutral"
+        variant="ghost"
+        block
+        icon="i-lucide-pencil-line"
+        :label="t('auth.recover.otherEmail')"
+        @click="reset"
+      />
+    </div>
 
     <UAuthForm
       v-else
       :schema="schema"
       :fields="fields"
-      title="Recuperar contraseña"
-      description="Te enviaremos un enlace para crear una nueva."
+      :title="t('auth.recover.title')"
+      :description="t('auth.recover.description')"
       icon="i-lucide-key-round"
-      :submit="{ label: 'Enviar enlace', block: true }"
+      :submit="{ label: t('auth.recover.submit'), block: true, disabled: cooldown > 0 }"
       loading-auto
       @submit="onSubmit"
     >
       <template #validation>
         <UAlert
-          v-if="formError"
+          v-if="alertText"
           color="error"
           variant="subtle"
-          icon="i-lucide-circle-x"
-          :title="formError"
+          :icon="lockMessage ? lockIcon : 'i-lucide-circle-x'"
+          :title="alertText"
           role="alert"
         />
       </template>
     </UAuthForm>
 
     <template #footer>
-      <div class="flex flex-col items-center gap-1">
+      <div class="flex justify-center">
         <ULink
-          to="/login"
-          class="text-primary font-medium"
+          :to="localePath('/login')"
+          class="text-primary inline-flex items-center gap-1.5 font-medium"
         >
-          Volver al inicio de sesión
+          <UIcon
+            name="i-lucide-arrow-left"
+            class="size-4"
+            aria-hidden="true"
+          />
+          {{ t('auth.backToLogin') }}
         </ULink>
-        <UButton
-          v-if="sent"
-          variant="link"
-          color="neutral"
-          size="sm"
-          label="Usar otro email"
-          @click="reset"
-        />
       </div>
     </template>
   </UPageCard>

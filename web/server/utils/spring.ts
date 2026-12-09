@@ -19,6 +19,7 @@ export interface ApiProblem {
   detail?: string
   instance?: string
   errors?: Array<{ field: string | null, message: string }>
+  remainingAttempts?: number
 }
 
 /** Respuesta de login/refresh/verify de Spring. */
@@ -50,7 +51,7 @@ const API_BASE_FALLBACK = 'http://localhost:8080'
 
 /** URL base de la API, sin barra final. */
 export function springBaseUrl(event: NitroEvent): string {
-  const runtime = useRuntimeConfig(event) as { apiBaseServer?: string; public?: { apiBase?: string } }
+  const runtime = useRuntimeConfig(event) as { apiBaseServer?: string, public?: { apiBase?: string } }
   const configured = runtime.apiBaseServer || runtime.public?.apiBase || API_BASE_FALLBACK
   return configured.replace(/\/+$/, '')
 }
@@ -141,6 +142,15 @@ export function clientForwardedHeaders(event: NitroEvent): Record<string, string
     headers['x-forwarded-for'] = ip
   }
 
+  // Idioma del usuario: la cookie que fija i18n manda sobre la cabecera del
+  // navegador. Spring lo usa (getLocale) para el idioma de los correos OTP,
+  // reset y avisos. Sus mensajes de error son literales en español y NO se
+  // traducen por aquí: el front los resuelve por código de estado.
+  const lang = getCookie(event, 'i18n_lang') ?? getRequestHeader(event, 'accept-language')
+  if (lang) {
+    headers['accept-language'] = lang
+  }
+
   const proto = getRequestProtocol(event, { xForwardedProto: false })
   if (proto) {
     headers['x-forwarded-proto'] = proto
@@ -207,14 +217,6 @@ export function springVerifyOtp(event: NitroEvent, challengeId: string, code: st
   return springRequest<TokenResponse | ApiProblem>(event, '/auth/login/verify', {
     method: 'POST',
     body: { challengeId, code }
-  })
-}
-
-/** POST /auth/login/resend */
-export function springResendOtp(event: NitroEvent, challengeId: string) {
-  return springRequest<ApiProblem | undefined>(event, '/auth/login/resend', {
-    method: 'POST',
-    body: { challengeId }
   })
 }
 

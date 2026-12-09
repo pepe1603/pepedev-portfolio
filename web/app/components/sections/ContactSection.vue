@@ -9,6 +9,11 @@ interface ContactLink {
 
 interface Props {
   links?: ContactLink[]
+  /** Correo público: se muestra con botón de copiar y enlace mailto. */
+  email?: string
+  location?: string
+  /** Enlace al CV en el idioma activo; sin él no se pinta el botón. */
+  cvUrl?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -17,23 +22,24 @@ const props = withDefaults(defineProps<Props>(), {
 
 const api = useApi()
 const toast = useToast()
+const { t } = useI18n()
 
-const schema = z.object({
+const schema = computed(() => z.object({
   name: z.string()
-    .min(2, { error: 'El nombre necesita al menos 2 caracteres.' })
-    .max(120, { error: 'El nombre no puede pasar de 120 caracteres.' }),
-  email: z.email({ error: 'Ese correo no tiene forma de correo.' })
-    .max(320, { error: 'El correo no puede pasar de 320 caracteres.' }),
+    .min(2, { error: t('contact.errors.nameMin') })
+    .max(120, { error: t('contact.errors.nameMax') }),
+  email: z.email({ error: t('contact.errors.emailInvalid') })
+    .max(320, { error: t('contact.errors.emailMax') }),
   subject: z.string()
-    .min(1, { error: 'Escribe un asunto.' })
-    .max(160, { error: 'El asunto no puede pasar de 160 caracteres.' }),
+    .min(1, { error: t('contact.errors.subjectMin') })
+    .max(160, { error: t('contact.errors.subjectMax') }),
   body: z.string()
-    .min(10, { error: 'El mensaje necesita al menos 10 caracteres.' })
-    .max(5000, { error: 'El mensaje no puede pasar de 5000 caracteres.' }),
+    .min(10, { error: t('contact.errors.bodyMin') })
+    .max(5000, { error: t('contact.errors.bodyMax') }),
   website: z.string().max(200).optional()
-})
+}))
 
-type State = z.infer<typeof schema>
+type State = z.infer<typeof schema.value>
 
 const state = reactive<State>({
   name: '',
@@ -42,6 +48,31 @@ const state = reactive<State>({
   body: '',
   website: ''
 })
+
+// Motivo de contacto: rellena el asunto para quien llega con prisa (reclutadores, sobre todo).
+// El asunto sigue siendo editable; solo se reemplaza si está vacío o es el de otro motivo.
+const topics = ['job', 'freelance', 'collab', 'other'] as const
+const topic = ref<(typeof topics)[number] | null>(null)
+
+function pickTopic(next: (typeof topics)[number]) {
+  const previous = topic.value ? t(`contact.topics.${topic.value}`) : null
+  if (!state.subject || state.subject === previous) {
+    state.subject = t(`contact.topics.${next}`)
+  }
+  topic.value = next
+}
+
+async function copyEmail() {
+  if (!props.email) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(props.email)
+    toast.add({ title: t('contact.copied'), icon: 'i-lucide-circle-check', color: 'success' })
+  } catch {
+    toast.add({ title: t('contact.copyFail'), icon: 'i-lucide-circle-x', color: 'error' })
+  }
+}
 
 const form = useTemplateRef('form')
 const isSending = ref(false)
@@ -53,8 +84,8 @@ async function onSubmit({ data }: { data: State }) {
     await api.post('/contact', data)
 
     toast.add({
-      title: 'Mensaje enviado',
-      description: 'Gracias por escribir; te contestaré lo antes posible.',
+      title: t('contact.toast.sentTitle'),
+      description: t('contact.toast.sentDesc'),
       icon: 'i-lucide-circle-check',
       color: 'success'
     })
@@ -67,6 +98,7 @@ async function onSubmit({ data }: { data: State }) {
       website: ''
     })
 
+    topic.value = null
     form.value?.clear()
   } catch (error) {
     const problem = error instanceof ApiError ? error.problem : null
@@ -82,24 +114,24 @@ async function onSubmit({ data }: { data: State }) {
       )
 
       toast.add({
-        title: 'Revisa el formulario',
-        description: 'La API ha rechazado algún campo.',
+        title: t('contact.toast.reviewTitle'),
+        description: t('contact.toast.apiRejected'),
         icon: 'i-lucide-triangle-alert',
         color: 'warning'
       })
     } else if (problem?.status === 429) {
       toast.add({
-        title: 'Demasiados mensajes',
+        title: t('contact.toast.tooManyTitle'),
         description: problem.retryAfter
-          ? `Vuelve a intentarlo en ${problem.retryAfter} segundos.`
-          : 'Vuelve a intentarlo en unos segundos.',
+          ? t('contact.toast.retryIn', { n: problem.retryAfter })
+          : t('contact.toast.retrySoon'),
         icon: 'i-lucide-clock',
         color: 'warning'
       })
     } else {
       toast.add({
-        title: 'No se pudo enviar',
-        description: problem?.detail ?? 'Inténtalo de nuevo en unos minutos.',
+        title: t('contact.toast.failTitle'),
+        description: problem?.detail ?? t('contact.toast.failDesc'),
         icon: 'i-lucide-circle-x',
         color: 'error'
       })
@@ -113,8 +145,8 @@ function onError({ errors }: {
   errors: { name?: string, message: string }[]
 }) {
   toast.add({
-    title: 'Revisa el formulario',
-    description: `${errors.length} ${errors.length === 1 ? 'campo necesita' : 'campos necesitan'} atención.`,
+    title: t('contact.toast.reviewTitle'),
+    description: t('contact.toast.fieldsNeedAttention', errors.length),
     icon: 'i-lucide-triangle-alert',
     color: 'warning'
   })
@@ -124,13 +156,13 @@ function onError({ errors }: {
 <template>
   <UPageSection
     id="contacto"
-    headline="HABLEMOS"
-    title="¿Tienes un proyecto en mente?"
-    description="Cuéntame tu idea, una propuesta de colaboración o cualquier duda. Estoy al tanto de los mensajes y te responderé lo antes posible."
+    :headline="t('contact.headline')"
+    :title="t('contact.title')"
+    :description="t('contact.description')"
     class="scroll-mt-24"
   >
     <div class="grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
-      <!-- Presentación y enlaces configurables -->
+      <!-- Contacto directo: lo primero que busca quien llega con una oferta o con prisa -->
       <div class="flex flex-col gap-6">
         <UCard>
           <div class="flex items-start gap-4">
@@ -139,31 +171,76 @@ function onError({ errors }: {
                      rounded-xl bg-primary/10 text-primary"
             >
               <UIcon
-                name="i-lucide-message-circle"
+                name="i-lucide-handshake"
                 class="size-6"
               />
             </div>
 
             <div class="space-y-2">
               <h3 class="font-semibold">
-                Hablemos de tu idea
+                {{ t('contact.cardTitle') }}
               </h3>
 
               <p class="text-sm leading-6 text-muted">
-                Si buscas desarrollar una aplicación, necesitas ayuda
-                con una API o quieres colaborar en un proyecto,
-                puedes escribirme mediante este formulario.
+                {{ t('contact.cardText') }}
               </p>
             </div>
           </div>
         </UCard>
+
+        <div class="space-y-3">
+          <UButton
+            v-if="props.cvUrl"
+            :href="props.cvUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            :label="t('profile.downloadCv')"
+            icon="i-lucide-file-down"
+            trailing-icon="i-lucide-arrow-up-right"
+            size="lg"
+            block
+            class="justify-start"
+          />
+
+          <div
+            v-if="props.email"
+            class="flex items-center gap-2"
+          >
+            <UButton
+              :to="`mailto:${props.email}`"
+              :label="props.email"
+              icon="i-lucide-mail"
+              color="neutral"
+              variant="outline"
+              class="min-w-0 flex-1 justify-start"
+            />
+            <UButton
+              icon="i-lucide-copy"
+              color="neutral"
+              variant="subtle"
+              :aria-label="t('contact.copyEmail')"
+              @click="copyEmail"
+            />
+          </div>
+
+          <p
+            v-if="props.location"
+            class="flex items-center gap-2 px-1 text-sm text-muted"
+          >
+            <UIcon
+              name="i-lucide-map-pin"
+              class="size-4 shrink-0"
+            />
+            {{ props.location }}
+          </p>
+        </div>
 
         <div
           v-if="props.links.length"
           class="space-y-4"
         >
           <h3 class="text-sm font-semibold text-muted">
-            También puedes encontrarme en
+            {{ t('contact.findMe') }}
           </h3>
 
           <UButton
@@ -199,11 +276,11 @@ function onError({ errors }: {
 
             <div>
               <h3 class="font-semibold">
-                Envíame un mensaje
+                {{ t('contact.formTitle') }}
               </h3>
 
               <p class="text-sm text-muted">
-                Los campos marcados son obligatorios.
+                {{ t('contact.required') }}
               </p>
             </div>
           </div>
@@ -219,13 +296,13 @@ function onError({ errors }: {
         >
           <div class="grid gap-5 sm:grid-cols-2">
             <UFormField
-              label="Nombre"
+              :label="t('contact.name')"
               name="name"
               required
             >
               <UInput
                 v-model="state.name"
-                placeholder="Tu nombre"
+                :placeholder="t('contact.namePh')"
                 icon="i-lucide-user"
                 autocomplete="name"
                 class="w-full"
@@ -233,7 +310,7 @@ function onError({ errors }: {
             </UFormField>
 
             <UFormField
-              label="Correo electrónico"
+              :label="t('contact.email')"
               name="email"
               required
             >
@@ -241,7 +318,7 @@ function onError({ errors }: {
                 v-model="state.email"
                 type="email"
                 inputmode="email"
-                placeholder="tu@correo.com"
+                :placeholder="t('contact.emailPh')"
                 icon="i-lucide-mail"
                 autocomplete="email"
                 class="w-full"
@@ -249,29 +326,49 @@ function onError({ errors }: {
             </UFormField>
           </div>
 
+          <div
+            class="flex flex-col gap-2"
+            role="group"
+            :aria-label="t('contact.topicLabel')"
+          >
+            <span class="text-sm font-medium text-highlighted">{{ t('contact.topicLabel') }}</span>
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                v-for="key in topics"
+                :key="key"
+                :label="t(`contact.topics.${key}`)"
+                size="sm"
+                color="neutral"
+                :variant="topic === key ? 'solid' : 'outline'"
+                :aria-pressed="topic === key"
+                @click="pickTopic(key)"
+              />
+            </div>
+          </div>
+
           <UFormField
-            label="Asunto"
+            :label="t('contact.subject')"
             name="subject"
             required
           >
             <UInput
               v-model="state.subject"
-              placeholder="¿Sobre qué quieres hablar?"
+              :placeholder="t('contact.subjectPh')"
               icon="i-lucide-message-square"
               class="w-full"
             />
           </UFormField>
 
           <UFormField
-            label="Mensaje"
+            :label="t('contact.message')"
             name="body"
             required
-            description="Entre 10 y 5000 caracteres."
+            :description="t('contact.messageHint')"
           >
             <UTextarea
               v-model="state.body"
               :rows="6"
-              placeholder="Cuéntame los detalles de tu propuesta..."
+              :placeholder="t('contact.messagePh')"
               class="w-full"
             />
           </UFormField>
@@ -291,14 +388,14 @@ function onError({ errors }: {
           <div class="border-t border-default pt-5 flex flex-col justify-center items-center">
             <UButton
               type="submit"
-              label="Enviar mensaje"
+              :label="t('contact.send')"
               icon="i-lucide-send"
               :loading="isSending"
               size="lg"
             />
 
             <p class="mt-3 sm:mt-6 text-center text-xs text-muted">
-              Tus datos se utilizarán para responder a tu mensaje.
+              {{ t('contact.privacy') }}
             </p>
           </div>
         </UForm>

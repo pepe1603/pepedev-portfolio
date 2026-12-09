@@ -6,6 +6,8 @@ RUN corepack enable && corepack prepare pnpm@12.6.0 --activate
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
+# Hosts extra para ipx (nuxt.config los lee al compilar), p. ej. files.pepe1603.dev
+ARG NUXT_IMAGE_DOMAINS=""
 RUN pnpm build
 
 FROM node:22-alpine AS runtime

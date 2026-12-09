@@ -24,6 +24,7 @@ import dev.pepe1603.api.service.AdminCertificateService;
 import dev.pepe1603.api.security.ResetRateLimiter;
 import dev.pepe1603.api.service.AuditService;
 import dev.pepe1603.api.service.OtpService;
+import dev.pepe1603.api.service.TotpService;
 import dev.pepe1603.api.service.PasswordResetService;
 import dev.pepe1603.api.service.SecurityNotificationService;
 import dev.pepe1603.api.service.ContactService;
@@ -105,6 +106,10 @@ class ApiErrorContractTest {
     private PasswordEncoder passwordEncoder;
     @MockitoBean
     private OtpService otpService;
+
+    @MockitoBean
+    private TotpService totpService;
+
     @MockitoBean
     private OtpProperties otpProperties;
     @MockitoBean
@@ -147,6 +152,46 @@ class ApiErrorContractTest {
                         jsonPath("$.instance").value("/auth/login"),
                         NO_LEGACY_FIELDS);
         verify(loginRateLimiter).recordFailure(anyString(), anyString());
+    }
+
+    @Test
+    void loginCredencialesInvalidas_401IncluyeIntentosRestantes() throws Exception {
+        given(authenticationManager.authenticate(any())).willThrow(new BadCredentialsException("bad"));
+        given(loginRateLimiter.recordFailure(anyString(), anyString())).willReturn(3L);
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.es\",\"password\":\"secreta\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.remainingAttempts").value(3));
+    }
+
+    @Test
+    void loginRateLimit_429UsaElTiempoRealDeBloqueo() throws Exception {
+        given(loginRateLimiter.isBlocked(anyString(), anyString())).willReturn(true);
+        given(loginRateLimiter.retryAfterSeconds(anyString(), anyString())).willReturn(120L);
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.es\",\"password\":\"secreta\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "120"));
+    }
+
+    @Test
+    void loginConRedisCaido_503ConRetryAfter() throws Exception {
+        given(loginRateLimiter.isBlocked(anyString(), anyString()))
+                .willThrow(new org.springframework.dao.QueryTimeoutException("Redis command timed out"));
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.es\",\"password\":\"secreta\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpectAll(
+                        header().string("Retry-After", "5"),
+                        jsonPath("$.status").value(503),
+                        jsonPath("$.instance").value("/auth/login"),
+                        NO_LEGACY_FIELDS);
     }
 
     @Test

@@ -30,15 +30,19 @@ import { CARD_INTERACTIVA } from '~/utils/cardStyles'
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Medios · Admin' })
 
 const api = useAdminApi()
 const { notify } = useAppNotify()
 
 const PAGE_SIZE = 24
+// Máximo que admite GET /admin/storage por petición.
+const FETCH_SIZE = 100
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
-// Estado de los filtros. El tipo y la búsqueda son client-side sobre la página
-// cargada; para el tamaño del bucket (pocos objetos) no merece un round trip.
+// Se carga el listado ENTERO (en bloques de FETCH_SIZE) y se pagina aquí: si la
+// búsqueda y el filtro de tipo solo miraran la página que se ve, un archivo de
+// otra página parecería no existir.
 const page = ref(1)
 const typeFilter = ref<'todos' | 'imagen' | 'pdf'>('todos')
 const search = ref('')
@@ -47,8 +51,16 @@ const search = ref('')
 // cookies durante el SSR, así que esto va solo en cliente.
 const { data, status, error, refresh } = await useAsyncData(
   'admin-media',
-  () => api.get<AdminPage<AdminStorageObject>>('/storage', { page: page.value - 1, size: PAGE_SIZE }),
-  { server: false, watch: [page] }
+  async () => {
+    const items: AdminStorageObject[] = []
+    for (let index = 0, last = false; !last; index++) {
+      const chunk = await api.get<AdminPage<AdminStorageObject>>('/storage', { page: index, size: FETCH_SIZE })
+      items.push(...chunk.items)
+      last = chunk.last
+    }
+    return items
+  },
+  { server: false }
 )
 
 // La guía de tipos se carga una vez; no depende de la página ni de los filtros.
@@ -66,9 +78,8 @@ const { data: profile } = await useAsyncData(
   { server: false }
 )
 
-const objects = computed(() => data.value?.items ?? [])
-const totalPages = computed(() => data.value?.totalPages ?? 1)
-const totalElements = computed(() => data.value?.totalElements ?? 0)
+const objects = computed(() => data.value ?? [])
+const totalElements = computed(() => objects.value.length)
 
 const loadError = computed(() => unwrapApiError(error.value))
 const loadErrorMessage = computed(
@@ -91,6 +102,42 @@ const visibleObjects = computed(() => {
     return true
   })
 })
+
+const totalPages = computed(() => Math.max(1, Math.ceil(visibleObjects.value.length / PAGE_SIZE)))
+const pagedObjects = computed(() => visibleObjects.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
+
+// Otro filtro, otra lista: se vuelve a la primera página. Y si borrar deja la
+// página actual fuera de rango, se retrocede.
+watch([search, typeFilter], () => {
+  page.value = 1
+})
+watch(totalPages, (total) => {
+  if (page.value > total) page.value = total
+})
+
+/**
+ * Visibilidad = bucket. Las imágenes van al bucket público (se sirven por
+ * /files/<nombre> de la API) y los PDF —solo CV— al privado, que solo se lee con
+ * URL firmada vía /public/cv/{lang}. shortcut: la API decide el bucket por la
+ * extensión (StorageService.isPrivate) y aquí se replica; si algún día hay un PDF
+ * público, la API debería devolver el bucket en cada objeto.
+ */
+const isPrivate = isPdf
+
+// Detalle de la alerta de buckets: plegado por defecto para no empujar el listado.
+const bucketInfoOpen = ref(false)
+
+/** Atributos del enlace de una imagen; un PDF no es enlace (ver la tarjeta). */
+function linkAttrs(object: AdminStorageObject) {
+  return isPrivate(object)
+    ? {}
+    : {
+        'href': object.url,
+        'target': '_blank',
+        'rel': 'noopener noreferrer',
+        'aria-label': `Abrir ${object.key} en una pestaña nueva`
+      }
+}
 
 const filtersActive = computed(() => search.value.trim() !== '' || typeFilter.value !== 'todos')
 
@@ -229,11 +276,8 @@ async function onFileSelected(event: Event) {
     uploadWarning.value = dimensionWarning(result)
     notify('Archivo subido', 'success')
     // El nuevo fichero es el más reciente: va al principio de la primera página.
-    if (page.value === 1) {
-      await refresh()
-    } else {
-      page.value = 1
-    }
+    await refresh()
+    page.value = 1
   } catch (err) {
     const apiError = toApiError(err)
     notify(apiError.problem.detail || apiError.message, 'error')
@@ -373,13 +417,8 @@ async function confirmDelete() {
     await api.remove(`/storage/${encodeURIComponent(target.key)}`)
     notify('Archivo borrado', 'success')
     deleteOpen.value = false
-    // Si era el último de la página y no es la primera, retrocede para no
-    // quedarse en una página vacía.
-    if (objects.value.length === 1 && page.value > 1) {
-      page.value -= 1
-    } else {
-      await refresh()
-    }
+    // Si la página queda vacía, el watch de totalPages retrocede.
+    await refresh()
   } catch (err) {
     const apiError = toApiError(err)
     notify(apiError.problem.detail || apiError.message, 'error')
@@ -401,11 +440,15 @@ async function confirmDelete() {
           <ColorModeToggle />
           <UButton
             label="Subir"
+            aria-label="Subir"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-upload"
             @click="openUpload"
           />
           <UButton
             label="Actualizar"
+            aria-label="Actualizar"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-refresh-cw"
             color="neutral"
             variant="soft"
@@ -418,9 +461,41 @@ async function confirmDelete() {
 
     <template #body>
       <p class="text-muted max-w-3xl text-sm">
-        Todos los archivos del bucket. Se pueden subir desde aquí o desde las fichas de perfil, proyectos y
+        Archivos del portfolio. Se pueden subir desde aquí o desde las fichas de perfil, proyectos y
         certificados; un archivo en uso no se puede borrar.
       </p>
+
+      <!-- Dónde se guarda cada cosa. No es decorativo: el bucket privado no se
+           ve en la web y sus archivos no tienen URL pública. -->
+      <UAlert
+        color="info"
+        variant="subtle"
+        icon="i-lucide-database"
+        title="Imágenes en el bucket público · PDF en el privado"
+        :actions="[{
+          label: bucketInfoOpen ? 'Ocultar detalle' : 'Ver detalle',
+          color: 'neutral',
+          variant: 'link',
+          size: 'xs',
+          onClick: () => { bucketInfoOpen = !bucketInfoOpen }
+        }]"
+      >
+        <template
+          v-if="bucketInfoOpen"
+          #description
+        >
+          <ul class="mt-1 list-disc space-y-1 ps-4">
+            <li>
+              <strong>Público · imágenes</strong> (avatar, miniaturas, galería, certificados): se sirven a
+              cualquier visitante desde la API (<code>/files/…</code>). Puedes copiar su URL.
+            </li>
+            <li>
+              <strong>Privado · PDF</strong> (CV): sin acceso web directo. Solo se descarga desde el
+              portfolio con un enlace firmado de vida corta, así que aquí no hay URL que copiar ni abrir.
+            </li>
+          </ul>
+        </template>
+      </UAlert>
 
       <!-- Filtros -->
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -436,8 +511,8 @@ async function confirmDelete() {
           v-model="typeFilter"
           :items="[
             { label: 'Todos los tipos', value: 'todos' },
-            { label: 'Solo imágenes', value: 'imagen' },
-            { label: 'Solo PDF', value: 'pdf' }
+            { label: 'Imágenes (públicas)', value: 'imagen' },
+            { label: 'PDF (privados)', value: 'pdf' }
           ]"
           class="w-full sm:w-48"
           aria-label="Filtrar por tipo"
@@ -464,7 +539,7 @@ async function confirmDelete() {
       <!-- Cargando -->
       <div
         v-if="status === 'pending'"
-        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4"
         aria-hidden="true"
       >
         <USkeleton
@@ -506,7 +581,7 @@ async function confirmDelete() {
         <div class="flex flex-col items-start gap-3">
           <div>
             <p class="font-medium text-highlighted">
-              No hay archivos en el bucket
+              Todavía no hay archivos
             </p>
             <p class="text-muted text-sm">
               Aquí aparecerán las imágenes y PDF que subas. Puedes subirlos desde aquí o desde las fichas de perfil,
@@ -548,20 +623,20 @@ async function confirmDelete() {
       <!-- Rejilla de archivos -->
       <div
         v-else
-        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4"
       >
         <UCard
-          v-for="object in visibleObjects"
+          v-for="object in pagedObjects"
           :key="object.key"
           class="flex flex-col"
           :ui="{ root: CARD_INTERACTIVA, body: 'flex flex-1 flex-col' }"
         >
-          <a
-            :href="object.url"
-            target="_blank"
-            rel="noopener noreferrer"
+          <!-- El CV vive en un bucket privado: su URL guardada da 404, solo sale por
+               /public/cv/{lang}. Por eso un PDF es un bloque, no un enlace. -->
+          <component
+            :is="isPrivate(object) ? 'div' : 'a'"
+            v-bind="linkAttrs(object)"
             class="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            :aria-label="`Abrir ${object.key} en una pestaña nueva`"
           >
             <!-- Miniatura / icono de PDF -->
             <div class="flex h-40 items-center justify-center overflow-hidden rounded-lg bg-elevated">
@@ -580,7 +655,7 @@ async function confirmDelete() {
             </div>
 
             <div class="mt-3 flex flex-col gap-1">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <UBadge
                     color="neutral"
@@ -588,6 +663,14 @@ async function confirmDelete() {
                     size="sm"
                   >
                     {{ typeLabel(object) }}
+                  </UBadge>
+                  <UBadge
+                    :color="isPrivate(object) ? 'warning' : 'neutral'"
+                    variant="subtle"
+                    size="sm"
+                    :icon="isPrivate(object) ? 'i-lucide-lock' : 'i-lucide-globe'"
+                  >
+                    {{ isPrivate(object) ? 'Privado' : 'Público' }}
                   </UBadge>
                   <!-- Uso declarado al subir (avatar, miniatura, CV...). -->
                   <UBadge
@@ -615,7 +698,6 @@ async function confirmDelete() {
                     CV EN
                   </UBadge>
                 </div>
-                <span class="text-muted text-xs">{{ humanSize(object.size) }}</span>
               </div>
 
               <code
@@ -623,10 +705,10 @@ async function confirmDelete() {
                 :title="object.key"
               >{{ object.key }}</code>
               <span class="text-dimmed text-xs">
-                {{ adminDate(object.lastModified, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                {{ humanSize(object.size) }} · {{ adminDate(object.lastModified, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
               </span>
             </div>
-          </a>
+          </component>
 
           <template #footer>
             <div class="flex flex-col gap-2">
@@ -648,9 +730,10 @@ async function confirmDelete() {
                 />
               </UDropdownMenu>
 
-              <div class="flex items-center justify-between gap-1">
-                <div class="flex gap-1">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <div class="flex flex-wrap gap-1">
                   <UButton
+                    v-if="!isPdf(object)"
                     label="Copiar URL"
                     icon="i-lucide-link"
                     color="neutral"
@@ -659,6 +742,7 @@ async function confirmDelete() {
                     @click="copyUrl(object)"
                   />
                   <UButton
+                    v-if="!isPdf(object)"
                     label="Descargar"
                     icon="i-lucide-download"
                     color="neutral"
@@ -742,6 +826,19 @@ async function confirmDelete() {
               :description="`${currentUse.recommendation} Formatos: ${currentUse.formats.join(', ').toUpperCase()}.`"
             />
 
+            <p
+              v-if="currentUse"
+              class="text-muted flex items-center gap-1.5 text-xs"
+            >
+              <UIcon
+                :name="uploadUse === 'cv' ? 'i-lucide-lock' : 'i-lucide-globe'"
+                class="size-3.5 shrink-0"
+              />
+              {{ uploadUse === 'cv'
+                ? 'Se guardará en el bucket privado: no tendrá URL pública.'
+                : 'Se guardará en el bucket público: cualquiera con la URL podrá verlo.' }}
+            </p>
+
             <UAlert
               v-if="uploadWarning"
               color="warning"
@@ -804,14 +901,14 @@ async function confirmDelete() {
             <p class="text-muted text-sm">
               Se borrará
               <code class="text-highlighted">{{ deleteTarget.key }}</code>
-              del bucket. Esta acción no se puede deshacer.
+              del bucket {{ isPrivate(deleteTarget) ? 'privado' : 'público' }}. Esta acción no se puede deshacer.
             </p>
             <UAlert
               color="warning"
               variant="subtle"
               icon="i-lucide-triangle-alert"
               title="No se borra si está en uso"
-              description="Si es el avatar del perfil, la miniatura de un proyecto, una imagen de la galería o la de un certificado, la API lo rechazará y te dirá dónde se usa: primero hay que dejar de usarlo."
+              description="Si es el avatar o el CV del perfil, la miniatura de un proyecto, una imagen de la galería o la de un certificado, la API lo rechazará y te dirá dónde se usa: primero hay que dejar de usarlo."
             />
           </div>
         </template>

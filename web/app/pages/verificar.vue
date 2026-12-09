@@ -1,21 +1,23 @@
 <script setup lang="ts">
 // ======================================================================
-// VERIFICACIÓN POR CÓDIGO (OTP)
+// VERIFICACIÓN EN DOS PASOS (TOTP)
 //
 // Segundo paso cuando el login responde 202. El challengeId viene por query
-// (lo pone la página de login); el código son 6 dígitos que caducan junto al
-// challenge en 5 minutos y admiten 5 intentos.
-//
-// El reenvío tiene un enfriamiento de 30 s que marca Spring con Retry-After
-// en el 429; aquí se replica en local para no pedirlo dos veces.
+// (lo pone la página de login). Se acepta el código de 6 dígitos de la app
+// autenticadora o un código de recuperación (un solo uso). El challenge caduca
+// en 5 minutos y admite 5 intentos.
 // ======================================================================
 import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Verificación — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const waitLabel = useWaitLabel()
+const localePath = useLocalePath()
+useSeoMeta({ title: t('auth.verify.seoTitle'), robots: 'noindex' })
 
-const OTP_LENGTH = 6
-const RESEND_COOLDOWN_SECONDS = 30
+// Refleja APP_AUTH_OTP_MAX_ATTEMPTS (5 por defecto). Solo es para avisar: el límite
+// real lo aplica Spring, que borra el challenge al agotarlo.
+const MAX_ATTEMPTS = 5
 
 const route = useRoute()
 const auth = useAuthApi()
@@ -23,31 +25,29 @@ const { fetch: fetchSession } = useUserSession()
 const { notify } = useAppNotify()
 
 const challengeId = typeof route.query.challenge === 'string' ? route.query.challenge : ''
-const redirectTarget = typeof route.query.redirect === 'string' ? route.query.redirect : '/admin'
+const redirectTarget = safeRedirect(route.query.redirect)
 
-const code = ref<number[]>([])
+const code = ref('')
 const error = ref('')
 const loading = ref(false)
-const resending = ref(false)
-const cooldown = ref(0)
-let cooldownTimer: ReturnType<typeof setInterval> | undefined
+const attempts = ref(0)
+// Challenge agotado o caducado: no hay nada que reintentar, solo volver a iniciar sesión.
+const locked = ref(false)
 
-function startCooldown(seconds: number) {
-  cooldown.value = seconds
-  clearInterval(cooldownTimer)
-  cooldownTimer = setInterval(() => {
-    cooldown.value -= 1
-    if (cooldown.value <= 0) {
-      clearInterval(cooldownTimer)
-    }
-  }, 1000)
+/** 401 = código incorrecto (o challenge ya muerto): cuenta el intento y avisa de los que quedan. */
+function wrongMessage() {
+  attempts.value += 1
+  const left = MAX_ATTEMPTS - attempts.value
+  if (left <= 0) {
+    locked.value = true
+    return t('auth.verify.exhausted')
+  }
+  return t('auth.verify.wrongLeft', { n: left }, left)
 }
 
-onBeforeUnmount(() => clearInterval(cooldownTimer))
-
 async function verify() {
-  const value = code.value.join('')
-  if (loading.value || value.length !== OTP_LENGTH) {
+  const value = code.value.trim()
+  if (loading.value || !value) {
     return
   }
 
@@ -56,69 +56,58 @@ async function verify() {
   try {
     await auth.verifyOtp(challengeId, value)
     await fetchSession()
-    notify('Sesión iniciada')
+    notify(t('auth.verify.signedIn'))
     await navigateTo(redirectTarget)
   } catch (err) {
     const problem = (err as ApiError).problem
-    error.value = problem?.detail ?? 'Código incorrecto'
-    // El código se consume en cada intento: se limpia para el siguiente.
-    code.value = []
+    error.value = problem?.status === 429 && problem.retryAfter
+      ? t('auth.tooMany', { wait: waitLabel(problem.retryAfter) })
+      : problem?.status === 503
+        ? t('auth.unavailable')
+        : problem?.status === 401
+          ? wrongMessage()
+          : t('auth.verify.wrong')
+    code.value = ''
   } finally {
     loading.value = false
-  }
-}
-
-async function resend() {
-  if (cooldown.value > 0) {
-    return
-  }
-
-  error.value = ''
-  resending.value = true
-  try {
-    await auth.resendOtp(challengeId)
-    notify('Código reenviado')
-    startCooldown(RESEND_COOLDOWN_SECONDS)
-  } catch (err) {
-    const problem = (err as ApiError).problem
-    if (problem?.status === 429 && problem.retryAfter) {
-      startCooldown(problem.retryAfter)
-      error.value = `Podrás pedir otro código en ${problem.retryAfter} s.`
-    } else if (problem?.status === 401) {
-      error.value = 'La verificación ha caducado. Vuelve a iniciar sesión.'
-    } else {
-      error.value = problem?.detail ?? 'No se pudo reenviar el código'
-    }
-  } finally {
-    resending.value = false
   }
 }
 </script>
 
 <template>
   <UPageCard class="w-full max-w-md">
-    <UAlert
+    <div
       v-if="!challengeId"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-link-2-off"
-      title="Verificación no válida"
-      description="Falta el identificador del intento de acceso. Vuelve a iniciar sesión."
-      role="alert"
-    />
+      class="flex flex-col gap-4"
+    >
+      <UAlert
+        color="error"
+        variant="subtle"
+        icon="i-lucide-link-2-off"
+        :title="t('auth.verify.invalidTitle')"
+        :description="t('auth.verify.invalidText')"
+        role="alert"
+      />
+      <UButton
+        :to="localePath('/login')"
+        :label="t('auth.verify.restart')"
+        icon="i-lucide-log-in"
+        block
+      />
+    </div>
 
     <template v-else>
       <div class="space-y-2 text-center">
         <UIcon
-          name="i-lucide-mail-check"
+          name="i-lucide-smartphone"
           class="text-primary mx-auto size-10"
           aria-hidden="true"
         />
         <h1 class="text-highlighted text-xl font-semibold">
-          Verifica tu identidad
+          {{ t('auth.verify.totpTitle') }}
         </h1>
         <p class="text-muted text-sm">
-          Hemos enviado un código de 6 dígitos a tu correo. Caduca en 5 minutos.
+          {{ t('auth.verify.totpText') }}
         </p>
       </div>
 
@@ -131,50 +120,56 @@ async function resend() {
         role="alert"
       />
 
+      <UButton
+        v-if="locked"
+        :to="localePath('/login')"
+        :label="t('auth.verify.restart')"
+        icon="i-lucide-log-in"
+        block
+      />
+
       <form
-        class="flex flex-col items-center gap-4"
+        v-if="!locked"
+        class="flex flex-col gap-4"
         @submit.prevent="verify"
       >
-        <UPinInput
+        <UInput
           v-model="code"
-          :length="OTP_LENGTH"
-          type="number"
-          otp
           autofocus
+          autocomplete="one-time-code"
+          class="w-full"
           :disabled="loading"
-          aria-label="Código de verificación"
-          @complete="verify"
+          :placeholder="t('auth.verify.totpPlaceholder')"
+          :aria-label="t('auth.verify.totpLabel')"
         />
 
         <UButton
           type="submit"
-          label="Verificar"
+          :label="t('auth.verify.submit')"
           block
           :loading="loading"
-          :disabled="code.join('').length !== OTP_LENGTH"
+          :disabled="!code.trim()"
         />
       </form>
 
-      <p class="text-muted text-center text-sm">
-        ¿No te ha llegado?
-        <UButton
-          variant="link"
-          color="primary"
-          :loading="resending"
-          :disabled="cooldown > 0 || loading"
-          :label="cooldown > 0 ? `Reenviar en ${cooldown} s` : 'Reenviar código'"
-          @click="resend"
-        />
-      </p>
-    </template>
-
-    <template #footer>
-      <ULink
-        to="/login"
-        class="text-primary font-medium"
+      <!-- Sin slot #footer condicional: con v-if provocaba un hydration mismatch en UPageCard
+           (error 500 al recargar). Sin challenge o con el challenge muerto ya hay un botón a /login. -->
+      <div
+        v-if="!locked"
+        class="border-default flex justify-center border-t pt-4"
       >
-        Volver al inicio de sesión
-      </ULink>
+        <ULink
+          :to="localePath('/login')"
+          class="text-primary inline-flex items-center gap-1.5 font-medium"
+        >
+          <UIcon
+            name="i-lucide-arrow-left"
+            class="size-4"
+            aria-hidden="true"
+          />
+          {{ t('auth.backToLogin') }}
+        </ULink>
+      </div>
     </template>
   </UPageCard>
 </template>

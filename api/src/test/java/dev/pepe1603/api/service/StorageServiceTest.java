@@ -133,6 +133,8 @@ class StorageServiceTest {
     void pdfSoloSeAceptaParaCv() {
         assertThat(service.store(StorageUse.CV, file("cv.pdf", "application/pdf", PDF)))
                 .endsWith(".pdf");
+        // El CV no es público: va al bucket sin web, no al de las imágenes.
+        assertThat(putArgs.get(0).bucket()).isEqualTo("portfolio-private");
 
         assertThatThrownBy(() -> service.store(StorageUse.AVATAR, file("cv.pdf", "application/pdf", PDF)))
                 .isInstanceOf(ResponseStatusException.class)
@@ -212,6 +214,15 @@ class StorageServiceTest {
         verify(minioClient).removeObject(captor.capture());
         assertThat(captor.getValue().bucket()).isEqualTo(BUCKET);
         assertThat(captor.getValue().object()).isEqualTo(name);
+    }
+
+    @Test
+    void elCvSeBorraDelBucketPrivado() throws Exception {
+        service.deleteByName("123e4567-e89b-12d3-a456-426614174000.pdf");
+
+        ArgumentCaptor<RemoveObjectArgs> captor = ArgumentCaptor.forClass(RemoveObjectArgs.class);
+        verify(minioClient).removeObject(captor.capture());
+        assertThat(captor.getValue().bucket()).isEqualTo("portfolio-private");
     }
 
     @Test
@@ -309,12 +320,17 @@ class StorageServiceTest {
         given(storageFileRepository.findAll()).willReturn(List.of(new StorageFile("con-uso.png", StorageUse.THUMBNAIL)));
         given(referenceChecker.inferUse("sin-fila-pero-en-uso.png")).willReturn(StorageUse.AVATAR);
         given(referenceChecker.inferUse("huerfano.png")).willReturn(null);
-        given(minioClient.listObjects(any(io.minio.ListObjectsArgs.class))).willReturn(listed);
+        List<io.minio.Result<io.minio.messages.Item>> privados = List.of(item("cv.pdf"));
+        given(minioClient.listObjects(org.mockito.ArgumentMatchers.argThat(
+                (io.minio.ListObjectsArgs a) -> a != null && BUCKET.equals(a.bucket())))).willReturn(listed);
+        given(minioClient.listObjects(org.mockito.ArgumentMatchers.argThat(
+                (io.minio.ListObjectsArgs a) -> a != null && "portfolio-private".equals(a.bucket())))).willReturn(privados);
 
         List<StorageObjectResponse> objects = service.list();
 
+        // El panel ve los dos buckets: las imágenes públicas y el CV privado.
         assertThat(objects).extracting(StorageObjectResponse::key)
-                .containsExactly("con-uso.png", "sin-fila-pero-en-uso.png", "huerfano.png");
+                .containsExactly("con-uso.png", "sin-fila-pero-en-uso.png", "huerfano.png", "cv.pdf");
         assertThat(objects.get(0).use()).isEqualTo("thumbnail");
         assertThat(objects.get(1).use()).isEqualTo("avatar");
         assertThat(objects.get(2).use()).isNull();

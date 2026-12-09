@@ -11,7 +11,10 @@ import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import type { ApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Acceso — pepedev', robots: 'noindex' })
+const { t } = useI18n()
+const waitLabel = useWaitLabel()
+const localePath = useLocalePath()
+useSeoMeta({ title: t('auth.login.seoTitle'), robots: 'noindex' })
 
 const route = useRoute()
 const auth = useAuthApi()
@@ -20,30 +23,53 @@ const { notify } = useAppNotify()
 
 // Destino al que volver tras autenticarse; lo pone el middleware al
 // interceptar una visita a /admin sin sesión.
-const redirectTarget = typeof route.query.redirect === 'string' ? route.query.redirect : '/admin'
+const redirectTarget = safeRedirect(route.query.redirect)
+
+// Bloqueo por rate limit (429): el botón se desactiva y el aviso cuenta atrás en vivo,
+// en vez de un mensaje fijo que se queda desfasado y obliga a adivinar cuándo reintentar.
+// 'rate' = demasiados intentos; 'down' = el servidor no puede atender (503). Misma cuenta atrás,
+// distinto motivo: al usuario se le da la causa en términos genéricos, sin detalles internos.
+const lockedFor = ref(0)
+const lockKind = ref<'rate' | 'down'>('rate')
+let lockTimer: ReturnType<typeof setInterval> | undefined
+
+function startLock(seconds: number, kind: 'rate' | 'down' = 'rate') {
+  lockKind.value = kind
+  lockedFor.value = seconds
+  clearInterval(lockTimer)
+  lockTimer = setInterval(() => {
+    lockedFor.value -= 1
+    if (lockedFor.value <= 0) {
+      clearInterval(lockTimer)
+      formError.value = ''
+    }
+  }, 1000)
+}
+
+onBeforeUnmount(() => clearInterval(lockTimer))
 
 const fields: AuthFormField[] = [
   {
     name: 'email',
     type: 'email',
-    label: 'Email',
-    placeholder: 'tu@email.com',
+    label: t('auth.email'),
+    placeholder: t('auth.emailPh'),
     required: true,
     autocomplete: 'username'
   },
   {
     name: 'password',
     type: 'password',
-    label: 'Contraseña',
-    placeholder: '••••••••',
+    label: t('auth.password'),
+    placeholder: t('auth.passwordPh'),
     required: true,
     autocomplete: 'current-password'
   }
 ]
 
 const schema = z.object({
-  email: z.email('Introduce un email válido'),
-  password: z.string('La contraseña es obligatoria').min(1, 'La contraseña es obligatoria')
+  email: z.email(t('auth.errEmail')),
+  password: z.string(t('auth.errPasswordRequired')).min(1, t('auth.errPasswordRequired'))
 })
 type Schema = z.output<typeof schema>
 
@@ -59,18 +85,34 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     // el destino para volver a él una vez verificado el código.
     if ('challengeId' in result) {
       await navigateTo({
-        path: '/verificar',
-        query: { challenge: result.challengeId, redirect: redirectTarget }
+        path: localePath('/verificar'),
+        query: { challenge: result.challengeId, method: result.method, redirect: redirectTarget }
       })
       return
     }
 
     await fetchSession()
-    notify(`Sesión iniciada como ${result.user.email}`)
+    notify(t('auth.login.signedIn', { email: result.user.email }))
 
     await navigateTo(redirectTarget)
   } catch (error) {
-    formError.value = (error as ApiError).problem?.detail ?? 'No se pudo iniciar sesión'
+    const problem = (error as ApiError).problem
+    // El detail de Spring viene en español: se traduce por código de estado.
+    const left = problem?.remainingAttempts
+    if (problem?.status === 401) {
+      formError.value = left === undefined
+        ? t('auth.login.invalid')
+        : left > 0
+          ? t('auth.login.attemptsLeft', { n: left }, left)
+          : t('auth.login.locked')
+    } else if (problem?.status === 429 && problem.retryAfter) {
+      startLock(problem.retryAfter)
+    } else if (problem?.status === 503) {
+      // Spring manda Retry-After: 5; si no llegara, se usa el mismo valor.
+      startLock(problem.retryAfter ?? 5, 'down')
+    } else {
+      formError.value = t('auth.login.failed')
+    }
   }
 }
 </script>
@@ -80,39 +122,47 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     <UAuthForm
       :schema="schema"
       :fields="fields"
-      title="Acceso al panel"
-      description="Introduce tus credenciales para continuar."
+      :title="t('auth.login.title')"
+      :description="t('auth.login.description')"
       icon="i-lucide-shield-check"
-      :submit="{ label: 'Entrar', block: true }"
+      :submit="{ label: t('auth.login.submit'), block: true, disabled: lockedFor > 0 }"
       loading-auto
       @submit="onSubmit"
     >
       <template #password-hint>
         <ULink
-          to="/recuperar"
+          :to="localePath('/recuperar')"
           class="text-primary font-medium"
           tabindex="-1"
         >
-          ¿Olvidaste tu contraseña?
+          {{ t('auth.login.forgot') }}
         </ULink>
       </template>
 
       <template #validation>
         <UAlert
-          v-if="formError"
+          v-if="lockedFor > 0 || formError"
           color="error"
           variant="subtle"
-          icon="i-lucide-circle-x"
-          :title="formError"
+          :icon="lockedFor > 0 ? (lockKind === 'down' ? 'i-lucide-cloud-off' : 'i-lucide-lock') : 'i-lucide-circle-x'"
+          :title="lockedFor > 0
+            ? t(lockKind === 'down' ? 'auth.unavailableWait' : 'auth.tooMany', { wait: waitLabel(lockedFor) })
+            : formError"
+          role="alert"
         />
       </template>
 
       <template #footer>
         <ULink
-          to="/"
-          class="text-primary font-medium"
+          :to="localePath('/')"
+          class="text-primary inline-flex items-center gap-1.5 font-medium"
         >
-          Volver al portfolio
+          <UIcon
+            name="i-lucide-arrow-left"
+            class="size-4"
+            aria-hidden="true"
+          />
+          {{ t('auth.backToPortfolio') }}
         </ULink>
       </template>
     </UAuthForm>

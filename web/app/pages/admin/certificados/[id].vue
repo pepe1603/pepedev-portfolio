@@ -19,6 +19,8 @@ const { data: certificate, status, error } = await useAsyncData(
   { server: false, watch: [id] }
 )
 
+useSeoMeta({ title: () => `${localizedText(certificate.value?.title) || 'Editar certificado'} · Admin` })
+
 // Igual que en el listado: se comprueba `error` y no su tipo. Un 404 del
 // backend llega como ProblemDetail, pero una API parada no, y enseñar
 // "no hay certificados" en esa situación sería mentir.
@@ -40,6 +42,8 @@ const loadErrorMessage = computed(() => {
           <ColorModeToggle />
           <UButton
             label="Volver"
+            aria-label="Volver"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-arrow-left"
             color="neutral"
             variant="soft"

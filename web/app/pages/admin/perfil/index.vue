@@ -27,6 +27,7 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { toApiError, unwrapApiError } from '~/composables/useApi'
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Perfil · Admin' })
 
 const api = useAdminApi()
 const { notify } = useAppNotify()
@@ -268,6 +269,8 @@ function toBody(current: AdminProfile): ProfileRequest {
     experiences: current.experiences
   }
 }
+
+useAvisoSalida(hayCambios)
 
 // ---------------------------------------------------------------------------
 // GUARDADO
@@ -547,6 +550,8 @@ function cvName(url: string | null): string | null {
           <ColorModeToggle />
           <UButton
             label="Actualizar"
+            aria-label="Actualizar"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-refresh-cw"
             color="neutral"
             variant="soft"
@@ -610,7 +615,7 @@ function cvName(url: string | null): string | null {
       >
         <!-- Barra de estado: qué va a cambiar y el Guardar, siempre a la vista. -->
         <div class="bg-default/90 supports-backdrop-blur:bg-default/70 sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg px-1 py-2 backdrop-blur">
-          <div class="flex items-center gap-2">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
             <UBadge
               v-if="hayCambios"
               color="warning"
@@ -629,7 +634,8 @@ function cvName(url: string | null): string | null {
             </UBadge>
             <span
               v-if="hayCambios"
-              class="text-muted hidden text-xs sm:inline"
+              class="text-muted hidden min-w-0 truncate text-xs sm:inline"
+              :title="listaCambios"
             >
               {{ listaCambios }}
             </span>
@@ -711,17 +717,22 @@ function cvName(url: string | null): string | null {
               required
             >
               <div class="flex flex-col gap-2">
+                <!-- Etiqueta fija: el placeholder desaparece al escribir y no se sabría cuál es cuál. -->
+                <span class="text-muted text-xs font-medium">ES · Español</span>
                 <UTextarea
                   v-model="state.bio.es"
                   class="w-full"
                   :rows="4"
                   placeholder="Español"
+                  aria-label="Biografía en español"
                 />
+                <span class="text-muted mt-1 text-xs font-medium">EN · English</span>
                 <UTextarea
                   v-model="state.bio.en"
                   class="w-full"
                   :rows="4"
                   placeholder="English"
+                  aria-label="Biografía en inglés"
                 />
               </div>
             </UFormField>
@@ -822,7 +833,7 @@ function cvName(url: string | null): string | null {
               />
             </div>
 
-            <div class="flex flex-col items-start gap-2">
+            <div class="flex min-w-0 flex-1 flex-col items-start gap-2">
               <p class="text-muted text-sm">
                 La imagen se recorta en círculo. Puedes subir una nueva, elegir una del bucket o pegar la URL de una
                 imagen de fuera (tu hosting, una imagen pública...).
@@ -896,7 +907,7 @@ function cvName(url: string | null): string | null {
                 Currículum
               </h3>
               <UButton
-                label="Elegir del bucket"
+                label="Elegir PDF subido"
                 icon="i-lucide-files"
                 color="neutral"
                 variant="ghost"
@@ -923,7 +934,7 @@ function cvName(url: string | null): string | null {
                 </UBadge>
                 <span
                   v-if="cvName(state.cv[lang])"
-                  class="text-muted truncate text-sm"
+                  class="text-muted min-w-0 truncate text-sm"
                   :title="state.cv[lang]"
                 >
                   {{ cvName(state.cv[lang]) }}
@@ -939,6 +950,7 @@ function cvName(url: string | null): string | null {
                   color="warning"
                   variant="subtle"
                   size="sm"
+                  class="shrink-0"
                 >
                   sin guardar
                 </UBadge>
@@ -988,6 +1000,7 @@ function cvName(url: string | null): string | null {
           variant="subtle"
           icon="i-lucide-circle-x"
           :title="formError"
+          class="order-first"
         />
       </UForm>
 
@@ -1050,11 +1063,11 @@ function cvName(url: string | null): string | null {
       <!-- Modal de selección de CV -->
       <UModal
         v-model:open="cvOpen"
-        title="Elegir CV del bucket"
+        title="Elegir CV subido"
       >
         <template #body>
           <p class="text-muted mb-4 text-sm">
-            Solo aparecen los PDF del bucket. El que ya está asignado a cada idioma va marcado; elige el CV ES y el CV
+            Solo aparecen los PDF del bucket privado. El que ya está asignado a cada idioma va marcado; elige el CV ES y el CV
             EN por separado.
           </p>
           <div class="flex max-h-80 flex-col gap-2 overflow-y-auto">
@@ -1067,7 +1080,7 @@ function cvName(url: string | null): string | null {
                 <p class="truncate text-sm">
                   {{ object.key }}
                 </p>
-                <div class="mt-1 flex gap-1">
+                <div class="mt-1 flex flex-wrap gap-1">
                   <UBadge
                     v-if="isCurrentCv(object, 'es')"
                     color="primary"

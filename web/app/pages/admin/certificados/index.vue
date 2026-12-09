@@ -4,6 +4,7 @@ import { toApiError, unwrapApiError } from '~/composables/useApi'
 import { CARD_INTERACTIVA } from '~/utils/cardStyles'
 
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Certificados · Admin' })
 
 const api = useAdminApi()
 const { notify } = useAppNotify()
@@ -195,6 +196,8 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
           <ColorModeToggle />
           <UButton
             label="Nuevo certificado"
+            aria-label="Nuevo certificado"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-plus"
             to="/admin/certificados/nuevo"
           />
@@ -334,7 +337,7 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
       >
         <!-- Tarjetas por debajo de lg: la tabla mide ~798 px y en pantallas
              estrechas el menu de acciones quedaba fuera de vista. -->
-        <div class="flex flex-col gap-3 lg:hidden">
+        <div class="flex flex-col gap-3 xl:hidden">
           <UCard
             v-for="certificate in visibleCertificates"
             :key="certificate.id"
@@ -459,7 +462,7 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
         </div>
 
         <UTable
-          class="hidden  rounded-xl border border-default lg:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
+          class="hidden  rounded-xl border border-default xl:block [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-elevated/50"
           :data="visibleCertificates"
           :columns="columns"
           aria-label="Listado de certificados"

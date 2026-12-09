@@ -74,6 +74,8 @@
 // moverse, que se lee como lag. El retardo que importa aqui es el de la red,
 // y ese lo pone el watchDebounced de abajo.
 const toast = useToast()
+const { t } = useI18n()
+const localePath = useLocalePath()
 const colorMode = useColorMode()
 
 const isOpen = useCommandPalette()
@@ -86,8 +88,8 @@ async function copyUrl() {
   await navigator.clipboard.writeText(window.location.href)
 
   toast.add({
-    title: 'URL copiada',
-    description: 'Ya está en el portapapeles.',
+    title: t('palette.urlCopied'),
+    description: t('palette.urlCopiedDesc'),
     icon: 'i-lucide-circle-check',
     color: 'success'
   })
@@ -117,51 +119,49 @@ const asyncResults = ref<{
 // se aplica; el resto se tira. Ver la trampa 1 de arriba.
 let requestId = 0
 
-// Los grupos estaticos se declaran una vez y no dependen de nada, asi que
-// no son un computed: un computed los recrearia en cada keystroke sin
-// motivo, y ademas recrearia los onSelect.
-const navigationGroup = {
+// Computed por el idioma: las etiquetas y los enlaces dependen del locale.
+const navigationGroup = computed(() => ({
   id: 'navigation',
-  label: 'Navegación',
+  label: t('palette.navigation'),
   items: [
     {
-      label: 'Inicio',
-      suffix: 'Perfil, skills y experiencia',
+      label: t('palette.home'),
+      suffix: t('palette.homeDesc'),
       icon: 'i-lucide-house',
-      to: '/',
+      to: localePath('/'),
       onSelect: close
     },
     {
-      label: 'Proyectos',
-      suffix: 'Listado y detalle por slug',
+      label: t('nav.projects'),
+      suffix: t('palette.projectsDesc'),
       icon: 'i-lucide-folder-kanban',
-      to: '/proyectos',
+      to: localePath('/proyectos'),
       onSelect: close
     },
     {
-      label: 'Certificados',
-      suffix: 'Certificados y cursos',
+      label: t('nav.certificates'),
+      suffix: t('palette.certificatesDesc'),
       icon: 'i-lucide-award',
-      to: '/certificados',
+      to: localePath('/certificados'),
       onSelect: close
     },
     {
-      label: 'Contacto',
-      suffix: 'Formulario en la landing',
+      label: t('nav.contact'),
+      suffix: t('palette.contactDesc'),
       icon: 'i-lucide-mail',
-      to: '/#contacto',
+      to: localePath('/#contacto'),
       onSelect: close
     }
   ]
-}
+}))
 
-const actionsGroup = {
+const actionsGroup = computed(() => ({
   id: 'actions',
-  label: 'Acciones',
+  label: t('palette.actions'),
   items: [
     {
-      label: 'Cambiar tema',
-      suffix: 'Claro u oscuro',
+      label: t('palette.theme'),
+      suffix: t('palette.themeDesc'),
       icon: 'i-lucide-sun-moon',
       kbds: ['meta', 'shift', 'l'],
       onSelect: () => {
@@ -170,8 +170,8 @@ const actionsGroup = {
       }
     },
     {
-      label: 'Copiar la URL',
-      suffix: 'La dirección de esta página',
+      label: t('palette.copyUrl'),
+      suffix: t('palette.copyUrlDesc'),
       icon: 'i-lucide-clipboard',
       kbds: ['meta', 'shift', 'c'],
       onSelect: async () => {
@@ -180,17 +180,17 @@ const actionsGroup = {
       }
     }
   ]
-}
+}))
 
 const groups = computed(() => [
-  navigationGroup,
-  actionsGroup,
+  navigationGroup.value,
+  actionsGroup.value,
   {
     id: 'results',
     // Etiqueta vacia = UCommandPalette no pinta la cabecera del grupo (solo
     // la pinta si hay texto), asi que el grupo queda limpio mientras no hay
     // nada que enseñar. Y un grupo sin items se salta entero.
-    label: searchTerm.value ? 'Resultados' : '',
+    label: searchTerm.value ? t('palette.results') : '',
     // El servidor ya busco: sin esto, Fuse vuelve a filtrar la lista.
     // Ver la trampa 2 de arriba.
     ignoreFilter: true,
@@ -263,7 +263,7 @@ watch(isOpen, (open) => {
         v-model:search-term="searchTerm"
         :groups="groups"
         :loading="loading"
-        placeholder="Buscar páginas, secciones y acciones…"
+        :placeholder="t('palette.placeholder')"
         autofocus
         @update:open="isOpen = $event"
       >
@@ -273,18 +273,18 @@ watch(isOpen, (open) => {
               <span class="text-dimmed flex items-center gap-1 text-xs">
                 <UKbd>↑</UKbd>
                 <UKbd>↓</UKbd>
-                para moverse
+                {{ t('palette.move') }}
               </span>
 
               <span class="text-dimmed flex items-center gap-1 text-xs">
                 <UKbd>↵</UKbd>
-                para elegir
+                {{ t('palette.select') }}
               </span>
             </div>
 
             <span class="text-dimmed flex items-center gap-1 text-xs">
               <UKbd>esc</UKbd>
-              para cerrar
+              {{ t('palette.close') }}
             </span>
           </div>
         </template>

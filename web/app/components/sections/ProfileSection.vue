@@ -23,12 +23,14 @@ const props = defineProps<{
   profile: ProfilePublicDTO
 }>()
 
-const lang = useLang()
+const { t } = useI18n()
 
-// El CV sigue el idioma activo de la cabecera. No se llama a
-// GET /public/cv/{lang} porque la respuesta es un 302 a esta misma URL:
-// el boton ya apunta al destino y el browser sigue el redirect solo.
-const cvUrl = computed(() => (lang.value === 'en' ? props.profile.cvUrlEn : props.profile.cvUrlEs))
+// El CV sigue el idioma activo de la cabecera. Es privado: el PDF vive en un
+// bucket sin acceso web, así que el boton va a GET /public/cv/{lang}, que
+// responde 302 a una URL firmada de pocos minutos. La URL del DTO solo dice
+// si hay CV; enlazarla directamente daría 404.
+const cvUrl = useCvLink(() => props.profile)
+const hasCv = computed(() => !!cvUrl.value)
 
 // El avatar puede apuntar a un fichero del bucket o a una URL de fuera
 // (hosting propio, imagen pública...). NuxtImg solo se usa con el bucket: pasa
@@ -73,9 +75,9 @@ const socialLinks = computed<SocialLink[]>(() => {
 <template>
   <UPageSection
     id="perfil"
-    headline="CONÓCEME"
-    title="Sobre mí"
-    description="Un poco sobre quién soy y cómo trabajo."
+    :headline="t('profile.headline')"
+    :title="t('profile.title')"
+    :description="t('profile.description')"
     class="scroll-mt-24"
   >
     <div
@@ -91,7 +93,7 @@ const socialLinks = computed<SocialLink[]>(() => {
           <NuxtImg
             v-if="profile.avatarUrl && avatarInterno"
             :src="profile.avatarUrl"
-            :alt="`Foto de ${profile.fullName}`"
+            :alt="t('profile.photoAlt', { name: profile.fullName })"
             width="224"
             height="224"
             sizes="192px md:224px"
@@ -102,7 +104,7 @@ const socialLinks = computed<SocialLink[]>(() => {
           <img
             v-else-if="profile.avatarUrl"
             :src="profile.avatarUrl"
-            :alt="`Foto de ${profile.fullName}`"
+            :alt="t('profile.photoAlt', { name: profile.fullName })"
             class="size-full object-cover"
           >
 
@@ -161,12 +163,12 @@ const socialLinks = computed<SocialLink[]>(() => {
         </div>
 
         <!-- CV -->
-        <div v-if="cvUrl">
+        <div v-if="hasCv">
           <UButton
-            :href="cvUrl"
+            :href="cvUrl ?? undefined"
             target="_blank"
             rel="noopener noreferrer"
-            label="Descargar CV"
+            :label="t('profile.downloadCv')"
             icon="i-lucide-file-down"
             trailing-icon="i-lucide-arrow-up-right"
             size="lg"

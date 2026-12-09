@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'dashboard' })
+useSeoMeta({ title: 'Nuevo proyecto · Admin' })
 </script>
 
 <template>
@@ -14,6 +15,8 @@ definePageMeta({ layout: 'dashboard' })
           <ColorModeToggle />
           <UButton
             label="Volver"
+            aria-label="Volver"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-arrow-left"
             color="neutral"
             variant="soft"

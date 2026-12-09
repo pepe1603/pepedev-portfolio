@@ -126,13 +126,24 @@ class FileServingControllerTest {
 
     @Test
     void elContentTypeSeSacaDeLaExtensionNoDeLoQueDigaElCliente() throws Exception {
-        String pdf = "123e4567-e89b-12d3-a456-426614174000.pdf";
+        String webp = "123e4567-e89b-12d3-a456-426614174000.webp";
         when(minioClient.getObject(any(GetObjectArgs.class)))
-                .thenReturn(objeto(pdf, null, "%PDF-1.4".getBytes(StandardCharsets.ISO_8859_1)));
+                .thenReturn(objeto(webp, null, "RIFF....WEBP".getBytes(StandardCharsets.ISO_8859_1)));
 
-        ResponseEntity<StreamingResponseBody> response = controller.file(pdf, null);
+        ResponseEntity<StreamingResponseBody> response = controller.file(webp, null);
 
-        assertThat(response.getHeaders().getContentType().toString()).isEqualTo("application/pdf");
+        assertThat(response.getHeaders().getContentType().toString()).isEqualTo("image/webp");
         assertThat(bodyOf(response)).isNotEmpty();
+    }
+
+    @Test
+    void elCvEsPrivadoYNoSeSirvePorFiles() throws Exception {
+        String pdf = "123e4567-e89b-12d3-a456-426614174000.pdf";
+
+        assertThatThrownBy(() -> controller.file(pdf, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(t -> assertThat(((ResponseStatusException) t).getStatusCode())
+                        .isEqualTo(HttpStatus.NOT_FOUND));
+        verify(minioClient, never()).getObject(any(GetObjectArgs.class));
     }
 }
