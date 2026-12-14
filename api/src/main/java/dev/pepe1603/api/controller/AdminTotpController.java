@@ -34,7 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/admin/totp")
 public class AdminTotpController {
 
-    private static final String ISSUER = "pepe1603.dev";
+    private static final String ISSUER = "pepe1603-dev.com";
 
     private final UserRepository userRepository;
     private final AccessTokenReader accessTokenReader;

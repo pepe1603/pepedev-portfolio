@@ -120,7 +120,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile.web
       args:
-        # Hosts extra para @nuxt/image (ipx), p. ej. files.pepe1603.dev. Va en build porque
+        # Hosts extra para @nuxt/image (ipx), p. ej. files.pepe1603-dev.com. Va en build porque
         # nuxt.config se evalúa al compilar.
         NUXT_IMAGE_DOMAINS: ${NUXT_IMAGE_DOMAINS:-}
     restart: unless-stopped
