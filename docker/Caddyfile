@@ -1,5 +1,5 @@
 # Proxy TLS de producción (docker-compose.prod.yml). Caddy saca los certificados solo.
-# SITE_DOMAIN llega por entorno, p. ej. pepe1603.dev.
+# SITE_DOMAIN llega por entorno, p. ej. pepe1603-dev.com.
 
 {$SITE_DOMAIN} {
 	encode zstd gzip

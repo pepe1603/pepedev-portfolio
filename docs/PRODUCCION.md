@@ -30,20 +30,32 @@ Copiar de `.env.example` y **ajustar**:
 | `SPRING_DATA_REDIS_HOST`/`PORT`/`PASSWORD` | Redis del nodo | |
 | `APP_JWT_SECRET` / `APP_JWT_REFRESH_SECRET` | `openssl rand -base64 64` (dos **distintos**) | **rotar antes de exponer**; rotar = invalidar refresh |
 | `APP_JWT_REFRESH_COOKIE_SECURE` | **`true`** | imprescindible con HTTPS (la cookie solo viaja por TLS) |
-| `APP_CORS_ALLOWED_ORIGINS` | `https://pepe1603.dev` (+ staging si aplica) | origin(s) real(es), separados por coma; **sin** `http://localhost:3000` |
+| `APP_CORS_ALLOWED_ORIGINS` | `https://pepe1603-dev.com` (+ staging si aplica) | origin(s) real(es), separados por coma; **sin** `http://localhost:3000` |
 | `APP_AUTH_TOTP_KEY` | `openssl rand -base64 32` | cifra el secreto TOTP. **Definirla aparte**: si falta se usa `APP_JWT_SECRET` y rotar el JWT obligaría a reactivar el TOTP. Cambiarla después invalida los secretos ya guardados (los códigos de recuperación siguen valiendo) |
 | `APP_ADMIN_EMAIL` / `APP_ADMIN_SECRET` | credenciales admin reales | AdminBootstrap solo crea al admin si `users` está vacía |
-| `SPRING_MAIL_*` | SMTP Resend en producción | `MAIL_HOST=smtp.resend.com`, `MAIL_USERNAME=resend` |
-| `APP_CONTACT_DEST_EMAIL` / `APP_CONTACT_FROM_EMAIL` | buzón destino + remitente verificado en Resend | si `FROM` vacío: no se notifica por mail (best-effort) |
+| `SPRING_MAIL_*` | SMTP del buzón (Hostinger) | `SPRING_MAIL_HOST=smtp.hostinger.com`, `SPRING_MAIL_PORT=587`, `SPRING_MAIL_USERNAME=contacto@pepe1603-dev.com` y la contraseña del buzón. Límite del plan: 1000 envíos/día |
+| `APP_FRONT_RESET_URL` | `https://pepe1603-dev.com/reset-password` | enlace del correo de recuperación; vacío = no se envía |
+| `APP_CONTACT_DEST_EMAIL` / `APP_CONTACT_FROM_EMAIL` | los dos `contacto@pepe1603-dev.com` | si `FROM` vacío: no se notifica por mail (best-effort) |
 | `APP_LOGIN_RATE_*` / `APP_CONTACT_RATE_*` | mantener defaults o endurecer | 429 + `Retry-After` |
 | `APP_PUBLIC_CACHE_TTL` | `300` (segundos) | caché Redis de `/public/*` + ETag |
 | `APP_S3_ENDPOINT` / `APP_S3_REGION` | `http://garage:3900` / `garage` (los pone el compose) | Garage en Docker junto a la API |
 | `APP_S3_ACCESS_KEY` / `APP_S3_SECRET_KEY` | `GK$(openssl rand -hex 16)` / `openssl rand -hex 32` | clave propia de la app; Garage la crea al arrancar |
 | `APP_S3_BUCKET` / `APP_S3_PRIVATE_BUCKET` | `portfolio` / `portfolio-private` | público (imágenes, 5 GB) y privado (CV) |
-| `APP_S3_PUBLIC_ENDPOINT` | `https://s3.pepe1603.dev` | host con el que se firman las URLs del CV |
-| `APP_STORAGE_PUBLIC_URL` | `https://files.pepe1603.dev` | imágenes servidas por el endpoint web de Garage. **Cambiarla obliga a migrar las URLs ya guardadas** en la BD |
+| `APP_S3_PUBLIC_ENDPOINT` | `https://s3.pepe1603-dev.com` | host con el que se firman las URLs del CV |
+| `APP_STORAGE_PUBLIC_URL` | `https://files.pepe1603-dev.com` | imágenes servidas por el endpoint web de Garage. **Cambiarla obliga a migrar las URLs ya guardadas** en la BD |
 | `GARAGE_RPC_SECRET` / `GARAGE_ADMIN_TOKEN` | `openssl rand -hex 32` / `openssl rand -base64 32` | internos de Garage |
-| `SITE_DOMAIN` / `NUXT_IMAGE_DOMAINS` | `pepe1603.dev` / `files.pepe1603.dev` | Caddy y @nuxt/image |
+| `SITE_DOMAIN` / `NUXT_IMAGE_DOMAINS` | `pepe1603-dev.com` / `files.pepe1603-dev.com` | Caddy y @nuxt/image |
+
+### `web/.env` (segundo archivo, permiso `600`)
+
+Lo lee solo el contenedor `web`, para que no reciba los secretos de la API. Copiar de `web/.env.example`:
+
+| Variable | Producción |
+|---|---|
+| `NUXT_PUBLIC_API_BASE` | `https://api.pepe1603-dev.com` |
+| `NUXT_PUBLIC_SITE_URL` | `https://pepe1603-dev.com` |
+| `NUXT_SESSION_PASSWORD` | `openssl rand -base64 48` |
+| `NUXT_SESSION_COOKIE_SECURE` | no definirla (nunca `false` en producción) |
 
 Notas:
 - **Nunca** usar los secrets de `.env` local en producción.
@@ -76,10 +88,10 @@ en el §7.
 
 ```bash
 docker compose ps                                                  # todos "healthy"
-curl -s https://api.pepe1603.dev/public/profile | jq .             # JSON público + ETag
-curl -s -X POST https://api.pepe1603.dev/auth/login -H 'Content-Type: application/json' \
+curl -s https://api.pepe1603-dev.com/public/profile | jq .             # JSON público + ETag
+curl -s -X POST https://api.pepe1603-dev.com/auth/login -H 'Content-Type: application/json' \
      -d '{"email":"<email-admin>","password":"<password>"}'          # 200 + Set-Cookie ...Secure
-curl -s -X POST https://api.pepe1603.dev/contact -H 'Content-Type: application/json' -d '{}'
+curl -s -X POST https://api.pepe1603-dev.com/contact -H 'Content-Type: application/json' -d '{}'
                                                                    # 400 ProblemDetail + errors[]
 ```
 
