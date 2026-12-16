@@ -1,7 +1,7 @@
 #!/bin/sh
 # Backup del VPS: Postgres + Garage (garage/meta y garage/data). Ejecutar como root
 # (los ficheros de Garage son del usuario del contenedor). Ejemplo de cron diario:
-#   0 3 * * * /opt/pepedev-portfolio/scripts/backup.sh >> /var/log/portfolio-backup.log 2>&1
+#   0 3 * * * /srv/portfolio/scripts/backup.sh >> /var/log/portfolio-backup.log 2>&1
 set -eu
 cd "$(dirname "$0")/.."
 

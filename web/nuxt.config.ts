@@ -16,37 +16,6 @@ export default defineNuxtConfig({
     '@nuxtjs/i18n'
   ],
 
-  // ES es el idioma por defecto y vive en `/`; EN cuelga de `/en/...`. Los JSON
-  // se cargan en diferido desde i18n/locales. useLang() es un alias de
-  // useI18n().locale, así que useApi sigue mandando 'es' | 'en' a la API.
-  i18n: {
-    locales: [
-      { code: 'es', language: 'es-ES', name: 'Español', file: 'es.json' },
-      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' }
-    ],
-    defaultLocale: 'es',
-    strategy: 'prefix_except_default',
-    baseUrl: process.env.NUXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
-    // El panel no se traduce: sin ruta /en/admin y fuera de la detección de idioma.
-    customRoutes: 'config',
-    pages: {
-      'admin/ajustes/index': false,
-      'admin/certificados/[id]': false,
-      'admin/certificados/index': false,
-      'admin/certificados/nuevo': false,
-      'admin/index': false,
-      'admin/medios/index': false,
-      'admin/mensajes/index': false,
-      'admin/perfil/index': false,
-      'admin/proyectos/[id]': false,
-      'admin/proyectos/index': false,
-      'admin/proyectos/nuevo': false,
-      'admin/tecnologias/iconos/index': false,
-      'admin/tecnologias/index': false
-    },
-    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'no prefix', alwaysRedirect: true }
-  },
-
   // Sin pathPrefix, una seccion en components/sections/HeroSection.vue se
   // importa como <HeroSection /> y no como <SectionsHeroSection />.
   components: [
@@ -135,6 +104,37 @@ export default defineNuxtConfig({
     families: [
       { name: 'Inter', weights: [400, 600, 700, 900] }
     ]
+  },
+
+  // ES es el idioma por defecto y vive en `/`; EN cuelga de `/en/...`. Los JSON
+  // se cargan en diferido desde i18n/locales. useLang() es un alias de
+  // useI18n().locale, así que useApi sigue mandando 'es' | 'en' a la API.
+  i18n: {
+    locales: [
+      { code: 'es', language: 'es-ES', name: 'Español', file: 'es.json' },
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' }
+    ],
+    defaultLocale: 'es',
+    strategy: 'prefix_except_default',
+    baseUrl: process.env.NUXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
+    // El panel no se traduce: sin ruta /en/admin y fuera de la detección de idioma.
+    customRoutes: 'config',
+    pages: {
+      'admin/ajustes/index': false,
+      'admin/certificados/[id]': false,
+      'admin/certificados/index': false,
+      'admin/certificados/nuevo': false,
+      'admin/index': false,
+      'admin/medios/index': false,
+      'admin/mensajes/index': false,
+      'admin/perfil/index': false,
+      'admin/proyectos/[id]': false,
+      'admin/proyectos/index': false,
+      'admin/proyectos/nuevo': false,
+      'admin/tecnologias/iconos/index': false,
+      'admin/tecnologias/index': false
+    },
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'no prefix', alwaysRedirect: true }
   },
 
   // ipx es el proveedor por defecto y optimiza en local, sin servicios

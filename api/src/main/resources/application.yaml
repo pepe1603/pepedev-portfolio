@@ -3,6 +3,8 @@ spring:
     name: api
   messages:
     basename: messages
+    # El español es messages.properties: sin esto, en un servidor en inglés saldría messages_en.
+    fallback-to-system-locale: false
     encoding: UTF-8
   datasource:
     url: ${SPRING_DATASOURCE_URL}

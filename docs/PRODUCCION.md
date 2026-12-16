@@ -1,16 +1,16 @@
 # Guía de producción — pepedev-portfolio
 
-Runbook para desplegar el stack (web, API, Postgres, Redis, Garage y Caddy) en un VPS con
-Docker Compose. **El camino vigente es Docker: el procedimiento está en el [§7](#7-docker-en-el-vps-garage-recursos-swap-y-backups)**;
+Runbook para desplegar el stack (web, API, Postgres, Redis y Garage) en un VPS con
+Docker Compose, detrás del Caddy central del VPS (contenedor aparte, en `/srv/caddy`). **El camino vigente es Docker: el procedimiento está en el [§7](#7-docker-en-el-vps-garage-recursos-swap-y-backups)**;
 los apartados 1–6 son la referencia de variables, verificación y operación.
 
 ## 1. Arquitectura
 
 ```
-Internet ── HTTPS:443 ──> Caddy ──> web:3000            (<dominio>)
-                                ├─> api:8080            (api.<dominio>, solo rutas públicas)
-                                ├─> garage:3902         (files.<dominio>, imágenes)
-                                └─> garage:3900         (s3.<dominio>, URLs firmadas del CV)
+Internet ── HTTPS:443 ──> Caddy ──> portfolio-web:3000      (<dominio>)
+                        (central)   ├─> portfolio-api:8080      (api.<dominio>, solo rutas públicas)
+                                    ├─> portfolio-garage:3902   (files.<dominio>, imágenes)
+                                    └─> portfolio-garage:3900   (s3.<dominio>, URLs firmadas del CV)
 api ──> postgres · redis · garage   (red interna del compose, sin puertos públicos)
 ```
 
@@ -44,7 +44,7 @@ Copiar de `.env.example` y **ajustar**:
 | `APP_S3_PUBLIC_ENDPOINT` | `https://s3.pepe1603-dev.com` | host con el que se firman las URLs del CV |
 | `APP_STORAGE_PUBLIC_URL` | `https://files.pepe1603-dev.com` | imágenes servidas por el endpoint web de Garage. **Cambiarla obliga a migrar las URLs ya guardadas** en la BD |
 | `GARAGE_RPC_SECRET` / `GARAGE_ADMIN_TOKEN` | `openssl rand -hex 32` / `openssl rand -base64 32` | internos de Garage |
-| `SITE_DOMAIN` / `NUXT_IMAGE_DOMAINS` | `pepe1603-dev.com` / `files.pepe1603-dev.com` | Caddy y @nuxt/image |
+| `NUXT_IMAGE_DOMAINS` | `files.pepe1603-dev.com` | @nuxt/image |
 
 ### `web/.env` (segundo archivo, permiso `600`)
 
@@ -75,8 +75,14 @@ de la API está en `docker/entrypoint.api.sh`. Sin Docker (solo desarrollo):
 
 ## 4. Proxy TLS (Caddy)
 
-Caddy va en el compose (`docker/Caddyfile`, `SITE_DOMAIN` por entorno); la tabla de hosts está
-en el §7.
+Caddy no va en este compose: es el central del VPS (`/srv/caddy`), el único con 80/443.
+
+- Requisito: la red Docker externa `web` (la del Caddy central) tiene que existir antes del `up`;
+  si no, `docker network create web`. `web`, `api` y `garage` se unen a ella con los alias
+  `portfolio-web`, `portfolio-api` y `portfolio-garage`.
+- El contenido de `docker/Caddyfile` se añade a `/srv/caddy/Caddyfile`, **sustituyendo** los bloques
+  actuales de `pepe1603-dev.com` y `www.pepe1603-dev.com`, y se recarga ese Caddy. Lleva el dominio
+  y el bucket público (`portfolio`) literales. La tabla de hosts está en el §7.
 
 - **No** tocar `max-file-size`/`max-request-size` del yaml (15/20 MB); los rechazos por exceso
   ya devuelven `413` ProblemDetail JSON por `ApiExceptionHandler`/`JsonErrorController`.
@@ -133,16 +139,16 @@ docker compose restart api        # si la API arrancó antes que el init
 
 | Host | Destino | Qué expone |
 |---|---|---|
-| `<dominio>` | `web:3000` | el front |
-| `api.<dominio>` | `api:8080` | lo público; `/admin/**`, `/actuator/**` y Swagger dan 404 desde fuera |
-| `files.<dominio>` | `garage:3902` (endpoint web) | lectura anónima del bucket **público** |
-| `s3.<dominio>` | `garage:3900` (API S3) | solo GET/HEAD firmados: las URLs del CV |
+| `<dominio>` | `portfolio-web:3000` | el front |
+| `api.<dominio>` | `portfolio-api:8080` | lo público; `/admin/**`, `/actuator/**` y Swagger dan 404 desde fuera |
+| `files.<dominio>` | `portfolio-garage:3902` (endpoint web) | lectura anónima del bucket **público** |
+| `s3.<dominio>` | `portfolio-garage:3900` (API S3) | solo GET/HEAD firmados: las URLs del CV |
 
 El puerto 3903 (admin de Garage) no se publica nunca. La API S3 (3900) no acepta lecturas
 anónimas: las imágenes públicas van por el endpoint web (3902), no por el 3900.
 
-**Recursos**: Postgres 512 MB / 1 CPU, Redis 128 MB (`maxmemory 96mb`), Garage 256 MB,
-Caddy 128 MB. La API (JVM al 75 % de su límite) y la web no llevan techo todavía.
+**Recursos**: Postgres 512 MB / 1 CPU, Redis 128 MB (`maxmemory 96mb`), Garage 256 MB.
+La API (JVM al 75 % de su límite) y la web no llevan techo todavía.
 
 **Swap recomendado** (VPS de 2–4 GB): 2 GB y swappiness baja, para que solo actúe en picos.
 
@@ -157,7 +163,7 @@ echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl --s
 `garage/meta` y `garage/data` en `/var/backups/portfolio`, 14 días de retención.
 
 ```cron
-0 3 * * * /opt/pepedev-portfolio/scripts/backup.sh >> /var/log/portfolio-backup.log 2>&1
+0 3 * * * /srv/portfolio/scripts/backup.sh >> /var/log/portfolio-backup.log 2>&1
 ```
 
 Para restaurar Garage, usar el snapshot de `garage/meta/snapshots/` (la copia en caliente del

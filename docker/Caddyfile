@@ -1,33 +1,38 @@
-# Proxy TLS de producción (docker-compose.prod.yml). Caddy saca los certificados solo.
-# SITE_DOMAIN llega por entorno, p. ej. pepe1603-dev.com.
+# Fragmento de producción para el Caddyfile central del VPS (/srv/caddy/Caddyfile).
+# Sustituye a los bloques actuales de `pepe1603-dev.com` y `www.pepe1603-dev.com`: no se duplican.
+# Los upstreams son los alias de la red externa `web` (docker-compose.prod.yml).
 
-{$SITE_DOMAIN} {
+pepe1603-dev.com {
 	encode zstd gzip
-	reverse_proxy web:3000
+	reverse_proxy portfolio-web:3000
 }
 
-api.{$SITE_DOMAIN} {
+www.pepe1603-dev.com {
+	redir https://pepe1603-dev.com{uri} permanent
+}
+
+api.pepe1603-dev.com {
 	# La API de admin nunca es pública: el panel la usa por el BFF de Nuxt, que habla con
-	# api:8080 por la red interna. Desde fuera solo existe lo público.
+	# portfolio-api:8080 por la red interna. Desde fuera solo existe lo público.
 	@interno path /admin /admin/* /actuator /actuator/* /swagger-ui* /v3/api-docs*
 	respond @interno 404
-	reverse_proxy api:8080
+	reverse_proxy portfolio-api:8080
 }
 
-files.{$SITE_DOMAIN} {
+files.pepe1603-dev.com {
 	# Imágenes públicas: endpoint web de Garage (solo lectura anónima). Garage elige el
 	# bucket por el Host, así que se reescribe al nombre del bucket público.
 	encode zstd gzip
-	reverse_proxy garage:3902 {
-		header_up Host {$APP_S3_BUCKET:portfolio}
+	reverse_proxy portfolio-garage:3902 {
+		header_up Host portfolio
 	}
 }
 
-s3.{$SITE_DOMAIN} {
+s3.pepe1603-dev.com {
 	# API S3 de Garage, solo para las URLs firmadas del CV (bucket privado). La firma
 	# incluye el Host, por eso aquí NO se reescribe. Solo lectura: aunque se filtrara la
 	# clave, desde fuera no se puede escribir ni borrar.
 	@escritura not method GET HEAD
 	respond @escritura 405
-	reverse_proxy garage:3900
+	reverse_proxy portfolio-garage:3900
 }
