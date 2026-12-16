@@ -3,8 +3,10 @@ package dev.pepe1603.api.dto.admin;
 import dev.pepe1603.api.entity.Experience;
 import dev.pepe1603.api.entity.Skill;
 import dev.pepe1603.api.validation.LocalizedNonBlank;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +44,8 @@ public record ProfileRequest(
         @URL(message = "Debe ser una URL válida")
         String avatarUrl,
         @Size(max = 50, message = "Las skills no pueden superar 50 elementos")
-        List<Skill> skills,
+        List<@NotNull(message = "Una skill no puede ser nula") Skill> skills,
         @Size(max = 50, message = "Las experiencias no pueden superar 50 elementos")
-        List<Experience> experiences) {
+        List<@NotNull(message = "Una experiencia no puede ser nula") @Valid Experience> experiences,
+        @NotNull(message = "Falta la versión del perfil; recarga la página") Long version) {
 }

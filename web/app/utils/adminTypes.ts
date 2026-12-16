@@ -224,8 +224,6 @@ export interface AdminSkill {
   name: string
   /** La web agrupa por texto EXACTO: "Backend" y "backend" son dos grupos. */
   category: string
-  /** null en la base de datos; la web oculta el nivel si no viene. */
-  level: string | null
 }
 
 /** Record Experience de Java. La página de tecnologías no lo toca: solo lo reenvía. */
@@ -241,6 +239,8 @@ export interface AdminExperience {
 export interface AdminProfile {
   /** SMALLINT fijo a 1: solo existe un perfil en toda la base de datos. */
   id: number
+  /** Control de concurrencia: se reenvía en el PUT y la API responde 409 si ya cambió. */
+  version: number
   fullName: string
   headline: LocalizedText | null
   bio: LocalizedText | null
@@ -268,6 +268,7 @@ export interface AdminProfile {
  * tal cual (null si la base los tiene vacíos).
  */
 export interface ProfileRequest {
+  version: number
   fullName: string
   headline: LocalizedText
   bio: LocalizedText

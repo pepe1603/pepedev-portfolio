@@ -275,9 +275,11 @@ La auditoría es write-only (sin endpoint de lectura) de momento.
 - `GET /admin/profile` → entidad (para precargar el formulario).
 - `PUT /admin/profile` → body `ProfileRequest`: `fullName` (req.), `headline`/`bio`
   (`es`/`en`, al menos una), `location`, `githubUrl`/`linkedinUrl`/`websiteUrl`/`cvUrlEs`/`cvUrlEn`/
-  `avatarUrl` (`@URL` ≤255), `emailPublic` (`@Email` ≤320), `skills[{name,category,level}]`,
+  `avatarUrl` (`@URL` ≤255), `emailPublic` (`@Email` ≤320), `skills[{name,category}]` (`level` en desuso),
   `experiences[]`. `views_count` y timestamps se ignoran. Cada PUT → evict de `pub:profile:*`.
   `404` si la fila id=1 no existe (no debería ocurrir).
+- El body lleva `version` (la que devolvió el `GET` o el último `PUT`). Si el perfil cambió
+  desde entonces → `409` y no se guarda nada.
 - Al cambiar `avatarUrl`/`cvUrlEs`/`cvUrlEn`, las URLs antiguas que ya no use nadie se borran
   del bucket (limpieza de orfanatos).
 

@@ -72,15 +72,6 @@ const grouped = computed(() => {
             <span class="min-w-0 font-medium text-sm">
               {{ skill.name }}
             </span>
-
-            <UBadge
-              v-if="skill.level"
-              color="neutral"
-              variant="subtle"
-              class="shrink-0"
-            >
-              {{ skill.level }}
-            </UBadge>
           </li>
         </ul>
       </UCard>
