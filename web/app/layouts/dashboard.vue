@@ -169,5 +169,6 @@ const userInitials = computed(() => (user.value?.email?.[0] ?? 'A').toUpperCase(
     </UDashboardSidebar>
 
     <slot />
+    <AdminSingleTab />
   </UDashboardGroup>
 </template>
