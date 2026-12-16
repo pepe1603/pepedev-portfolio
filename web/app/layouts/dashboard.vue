@@ -13,9 +13,9 @@ useSeoMeta({ robots: 'noindex, nofollow' })
 // Grupos de navegación. `type: 'label'` crea el título de sección y
 // `to` activa el item automáticamente según la ruta.
 //
-// Hoy hay API de panel para Proyectos, Certificados, Mensajes, el stack
-// (que se gestiona como un PUT /admin/profile completo, sin CRUD propio de
-// skills), Ajustes (OTP y sesiones sobre la propia cuenta), Iconos (solo de
+// Hoy hay API de panel para Proyectos, Certificados, Mensajes, el stack y
+// las experiencias (que se gestionan con un PUT /admin/profile completo, sin
+// CRUD propio), Ajustes (OTP y sesiones sobre la propia cuenta), Iconos (solo de
 // lectura: los mapas de iconos viven en el código, no en la API) y Medios
 // (GET y DELETE /admin/storage sobre el bucket). Ya no queda ninguna entrada
 // sin endpoint detrás.
@@ -53,6 +53,7 @@ const items = computed<NavigationMenuItem[][]>(() => [
         { label: 'Iconos', to: '/admin/tecnologias/iconos' }
       ]
     },
+    { label: 'Experiencias', icon: 'i-lucide-briefcase-business', to: '/admin/experiencias' },
     { label: 'Medios', icon: 'i-lucide-image', to: '/admin/medios' }
   ],
   [

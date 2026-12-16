@@ -9,7 +9,7 @@
 //
 // PUT /admin/profile REEMPLAZA el perfil entero, así que aquí se reenvía
 // tal cual lo que NO se edita: skills (es de Tecnologías) y experiences
-// (todavía no tienen sección) viajan intactas para no borrarlas.
+// (es de Experiencias) viajan intactas para no borrarlas.
 //
 // Avatar y CV se suben aquí y se eligen del bucket; el avatar además acepta
 // una URL externa. En el bucket no hay una columna de etiquetas: la "etiqueta"
@@ -564,8 +564,8 @@ function cvName(url: string | null): string | null {
 
     <template #body>
       <p class="text-muted max-w-3xl text-sm">
-        Tu identidad pública: nombre, titular, biografía, enlaces, avatar y CV. El stack se edita en Tecnologías; lo
-        demás, aquí.
+        Tu identidad pública: nombre, titular, biografía, enlaces, avatar y CV. El stack se edita en Tecnologías y la
+        trayectoria en Experiencias; lo demás, aquí.
       </p>
 
       <!-- Cargando. -->
