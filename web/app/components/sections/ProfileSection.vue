@@ -10,7 +10,7 @@
 // POR QUE LAS URLs SALEN DEL DTO Y NO SE MONTAN A MANO
 //
 // avatarUrl, cvUrlEs y cvUrlEn ya son URLs absolutas que la API construye
-// sobre APP_STORAGE_PUBLIC_URL (su propio host, con /files). Montar
+// sobre APP_STORAGE_PUBLIC_URL (la API en local, files.<dominio> en producción). Montar
 // `${apiBase}/files/${nombre}` aqui duplicaría una regla que vive en el
 // backend y saltaría el día que el storage cambie de host.
 //
@@ -37,8 +37,8 @@ const hasCv = computed(() => !!cvUrl.value)
 // por ipx, que valida el host contra la lista `domains` de nuxt.config y
 // devolvería un 404 para cualquier dominio de fuera. Un avatar externo se pinta
 // con un <img> normal para que lo cargue el navegador directamente, sin proxy ni
-// lista de permitidos. Se distingue por la ruta /files/ que sirve la API.
-const avatarInterno = computed(() => !!props.profile.avatarUrl?.includes('/files/'))
+// lista de permitidos. Se distingue por el nombre de fichero (esUrlDelBucket).
+const avatarInterno = computed(() => esUrlDelBucket(props.profile.avatarUrl))
 
 interface SocialLink {
   label: string
