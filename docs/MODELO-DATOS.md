@@ -50,9 +50,10 @@ el CHECK se adaptaría en una V2 (advertir en la migración).
 | `cv_url_es` | VARCHAR(255) | NULL |
 | `cv_url_en` | VARCHAR(255) | NULL |
 | `avatar_url` | VARCHAR(255) | NULL |
-| `skills` | JSONB | NOT NULL DEFAULT `'[]'::jsonb` — `[{name, category, level}]` |
+| `skills` | JSONB | NOT NULL DEFAULT `'[]'::jsonb` — `[{name, category, level}]` (`level` en desuso: ni el panel ni la web lo usan) |
 | `experiences` | JSONB | NOT NULL DEFAULT `'[]'::jsonb` — `[{title, company, period, type(grado?, empleo, …), description}]` |
 | `views_count` | INTEGER | NOT NULL DEFAULT 0 |
+| `version` | BIGINT | NOT NULL DEFAULT 0 — `@Version`, bloqueo optimista (V9) |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() — lo actualiza JPA |
 

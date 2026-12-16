@@ -1,6 +1,9 @@
 package dev.pepe1603.api.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -15,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 class AdminProfileServiceTest {
 
@@ -28,6 +33,7 @@ class AdminProfileServiceTest {
     @Test
     void updateLimpiaLosCvAntiguosPeroNuncaElAvatar() {
         Profile profile = new Profile();
+        profile.setVersion(0L);
         // Avatar y CV del estado anterior; el update los reemplaza. El avatar
         // viejo NO debe borrarse (puede querer reutilizarse), los CV sí —el
         // cleaner decide si de verdad nadie los usa—.
@@ -35,7 +41,7 @@ class AdminProfileServiceTest {
         profile.setCvUrlEs("/files/123e4567-e89b-12d3-a456-426614174001.pdf");
         profile.setCvUrlEn("/files/123e4567-e89b-12d3-a456-426614174002.pdf");
         given(profileRepository.findById((short) 1)).willReturn(Optional.of(profile));
-        given(profileRepository.save(any(Profile.class))).willAnswer(inv -> inv.getArgument(0));
+        given(profileRepository.saveAndFlush(any(Profile.class))).willAnswer(inv -> inv.getArgument(0));
 
         ProfileRequest request = new ProfileRequest(
                 "Pepe Dev",
@@ -43,7 +49,7 @@ class AdminProfileServiceTest {
                 Map.of("es", "Bio"),
                 null, null, null, null, null, null, null,
                 "/files/123e4567-e89b-12d3-a456-426614174003.png",
-                List.of(), List.of());
+                List.of(), List.of(), 0L);
 
         service.update(request);
 
@@ -52,5 +58,24 @@ class AdminProfileServiceTest {
         verify(orphanFileCleaner, never()).cleanupIfUnreferenced("/files/123e4567-e89b-12d3-a456-426614174000.png");
         verify(cacheService).evictProfile();
         verify(auditService).record(AuditAction.UPDATE, AuditResource.PROFILE, null, "perfil actualizado");
+    }
+
+    @Test
+    void updateConUnaVersionViejaDa409YNoTocaNada() {
+        Profile profile = new Profile();
+        profile.setVersion(2L);
+        profile.setCvUrlEs("/files/nuevo.pdf");
+        given(profileRepository.findById((short) 1)).willReturn(Optional.of(profile));
+
+        ProfileRequest stale = new ProfileRequest(
+                "Pepe Dev", Map.of("es", "x"), Map.of("es", "x"),
+                null, null, null, null, null, "/files/viejo.pdf", null, null,
+                List.of(), List.of(), 1L);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.update(stale));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertEquals("/files/nuevo.pdf", profile.getCvUrlEs());
+        verifyNoInteractions(orphanFileCleaner, cacheService, auditService);
     }
 }

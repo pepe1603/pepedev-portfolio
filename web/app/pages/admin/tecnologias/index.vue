@@ -80,7 +80,7 @@ const visibleSkills = computed(() => {
     if (!needle) {
       return true
     }
-    return [skill.name, skill.category, skill.level ?? '']
+    return [skill.name, skill.category]
       .some(field => field.toLowerCase().includes(needle))
   })
 })
@@ -138,6 +138,7 @@ async function saveSkills(skills: AdminSkill[]): Promise<void> {
   assertProfileComplete(current)
 
   const body: ProfileRequest = {
+    version: current.version,
     fullName: current.fullName,
     headline: current.headline ?? {},
     bio: current.bio ?? {},
@@ -229,7 +230,7 @@ function moveSkill(skill: AdminSkill, step: -1 | 1): Promise<boolean> {
 // dos grupos distintos en la portada.
 // ---------------------------------------------------------------------------
 const formOpen = ref(false)
-const editing = ref<AdminSkill | null>(null)
+const editing = shallowRef<AdminSkill | null>(null)
 const formAlert = ref('')
 
 // Tipado estructural de lo único que se usa de UForm: @nuxt/ui no exporta
@@ -238,8 +239,7 @@ const formRef = ref<{ submit: () => Promise<void> } | null>(null)
 
 const state = reactive({
   name: '',
-  category: '',
-  level: ''
+  category: ''
 })
 
 const categoryHelp = computed(() => {
@@ -276,7 +276,6 @@ function openCreate() {
   editing.value = null
   state.name = ''
   state.category = ''
-  state.level = ''
   formAlert.value = ''
   formOpen.value = true
 }
@@ -285,7 +284,6 @@ function openEdit(skill: AdminSkill) {
   editing.value = skill
   state.name = skill.name
   state.category = skill.category
-  state.level = skill.level ?? ''
   formAlert.value = ''
   formOpen.value = true
 }
@@ -296,8 +294,7 @@ function openEdit(skill: AdminSkill) {
 const schema = z
   .object({
     name: z.string('El nombre es obligatorio').trim().min(1, 'El nombre es obligatorio'),
-    category: z.string().trim(),
-    level: z.string().trim()
+    category: z.string().trim()
   })
   // Duplicado por nombre + categoría, sin distinguir mayúsculas: en la web
   // serían dos tarjetas idénticas seguidas. Al editar se excluye la propia
@@ -322,9 +319,7 @@ type SkillSchema = z.input<typeof schema>
 function toSkill(): AdminSkill {
   return {
     name: state.name.trim(),
-    category: state.category.trim(),
-    // Vacío = sin nivel: la base lo guarda null y la web lo oculta.
-    level: state.level.trim() || null
+    category: state.category.trim()
   }
 }
 
@@ -354,7 +349,7 @@ async function onSubmit(_event: FormSubmitEvent<SkillSchema>) {
 // ---------------------------------------------------------------------------
 // BORRADO (modal de confirmación)
 // ---------------------------------------------------------------------------
-const deleteTarget = ref<AdminSkill | null>(null)
+const deleteTarget = shallowRef<AdminSkill | null>(null)
 const deleteOpen = ref(false)
 
 function askDelete(skill: AdminSkill) {
@@ -382,7 +377,6 @@ async function confirmDelete() {
 const columns: TableColumn<AdminSkill>[] = [
   { id: 'name', header: 'Nombre' },
   { id: 'category', header: 'Categoría' },
-  { id: 'level', header: 'Nivel' },
   { id: 'actions', header: '' }
 ]
 
@@ -456,7 +450,7 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
         al instante.
       </p>
 
-      <!-- Filtros. El buscador filtra nombre, categoría y nivel. -->
+      <!-- Filtros. El buscador filtra nombre y categoría. -->
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
         <UInput
           v-model="search"
@@ -627,12 +621,6 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
                     >
                       {{ skill.category || 'Sin categoría' }}
                     </UBadge>
-                    <span
-                      v-if="skill.level"
-                      class="text-muted text-sm"
-                    >
-                      {{ skill.level }}
-                    </span>
                   </div>
                 </div>
                 <UIcon
@@ -697,20 +685,6 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
             >
               {{ row.original.category || 'Sin categoría' }}
             </UBadge>
-          </template>
-
-          <template #level-cell="{ row }">
-            <span
-              v-if="row.original.level"
-              class="text-muted text-sm"
-            >
-              {{ row.original.level }}
-            </span>
-            <span
-              v-else
-              class="text-dimmed text-xs"
-              aria-label="Sin nivel"
-            >—</span>
           </template>
 
           <template #actions-cell="{ row }">
@@ -809,18 +783,6 @@ const atLimit = computed(() => (profile.value?.skills.length ?? 0) >= MAX_SKILLS
               <UInput
                 v-model="state.category"
                 placeholder="Backend"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              label="Nivel"
-              name="level"
-              help="Opcional: se pinta como etiqueta junto al nombre. Déjalo vacío si no quieres mostrar nivel."
-            >
-              <UInput
-                v-model="state.level"
-                placeholder="Medio"
                 class="w-full"
               />
             </UFormField>

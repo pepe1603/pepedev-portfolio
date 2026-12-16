@@ -332,6 +332,7 @@ async function assignCv(object: AdminStorageObject, lang: 'es' | 'en', url: stri
   }
 
   const body: ProfileRequest = {
+    version: current.version,
     fullName: current.fullName,
     headline: current.headline ?? {},
     bio: current.bio ?? {},

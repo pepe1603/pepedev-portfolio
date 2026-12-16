@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,10 @@ public class Profile {
 
     @Id
     private Short id;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;

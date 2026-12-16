@@ -75,6 +75,7 @@ async function saveExperiences(next: AdminExperience[]): Promise<void> {
   assertProfileComplete(current)
 
   const body: ProfileRequest = {
+    version: current.version,
     fullName: current.fullName,
     headline: current.headline ?? {},
     bio: current.bio ?? {},
@@ -167,7 +168,7 @@ function translation(experience: AdminExperience) {
 // ALTA Y EDICIÓN (modal)
 // ---------------------------------------------------------------------------
 const formOpen = ref(false)
-const editing = ref<AdminExperience | null>(null)
+const editing = shallowRef<AdminExperience | null>(null)
 const formAlert = ref('')
 const formRef = ref<{ submit: () => Promise<void> } | null>(null)
 
@@ -254,7 +255,7 @@ async function onSubmit(_event: FormSubmitEvent<ExperienceSchema>) {
 // ---------------------------------------------------------------------------
 // BORRADO (modal de confirmación)
 // ---------------------------------------------------------------------------
-const deleteTarget = ref<AdminExperience | null>(null)
+const deleteTarget = shallowRef<AdminExperience | null>(null)
 const deleteOpen = ref(false)
 
 function askDelete(experience: AdminExperience) {
