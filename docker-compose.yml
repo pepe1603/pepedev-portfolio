@@ -56,7 +56,7 @@ services:
     restart: unless-stopped
     # --single-node: layout automático de un nodo. --default-bucket: crea el bucket público y
     # la clave de la app a partir de las variables GARAGE_DEFAULT_* de abajo.
-    command: ["server", "--single-node", "--default-bucket"]
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
@@ -134,7 +134,7 @@ services:
     ports:
       - "3000:3000"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
       interval: 15s
       timeout: 5s
       retries: 10

@@ -11,3 +11,4 @@ uploads/
 *.iml
 .env
 web/.env
+garage/
