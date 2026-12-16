@@ -88,7 +88,7 @@ public class PublicService {
                 p.getCvUrlEn(),
                 p.getAvatarUrl(),
                 p.getSkills(),
-                p.getExperiences());
+                p.getExperiences().stream().map(e -> e.localized(lang)).toList());
     }
 
     private ProjectSummaryDTO toProjectSummary(Project p, String lang) {

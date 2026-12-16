@@ -230,6 +230,7 @@ export interface AdminSkill {
 
 /** Record Experience de Java. La página de tecnologías no lo toca: solo lo reenvía. */
 export interface AdminExperience {
+  en?: Record<string, string> | null
   title: string
   company: string
   period: string
