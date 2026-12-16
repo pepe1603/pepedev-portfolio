@@ -380,7 +380,9 @@ const columns: TableColumn<AdminSkill>[] = [
   { id: 'actions', header: '' }
 ]
 
-function rowActions(skill: AdminSkill): DropdownMenuItem[][] {
+function rowActions(row: AdminSkill): DropdownMenuItem[][] {
+  // UTable guarda sus datos en un ref profundo: row.original llega como proxy y fallaría el ===.
+  const skill = toRaw(row)
   return [
     [
       {

@@ -286,7 +286,9 @@ const columns: TableColumn<AdminExperience>[] = [
   { id: 'actions', header: '' }
 ]
 
-function rowActions(experience: AdminExperience): DropdownMenuItem[][] {
+function rowActions(row: AdminExperience): DropdownMenuItem[][] {
+  // UTable guarda sus datos en un ref profundo: row.original llega como proxy y fallaría el ===.
+  const experience = toRaw(row)
   return [
     [
       {
