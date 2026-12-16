@@ -11,7 +11,6 @@
 export interface Skill {
   name: string
   category: string
-  level: string | null
 }
 
 export interface Experience {

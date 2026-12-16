@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.jspecify.annotations.Nullable;
@@ -36,6 +37,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     protected ResponseEntity<Object> handleResponseStatus(ResponseStatusException ex, WebRequest request) {
         return handleExceptionInternal(ex, null, ex.getHeaders(), ex.getStatusCode(), request);
+    }
+
+    /** Dos guardados a la vez sobre la misma fila con @Version: gana el primero. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    protected ResponseEntity<Object> handleOptimisticLock(OptimisticLockingFailureException ex, WebRequest request) {
+        ProblemDetail body = createProblemDetail(ex, HttpStatus.CONFLICT,
+                "El recurso cambió mientras se guardaba. Recarga la página y vuelve a intentarlo", null, null, request);
+        return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
     @ExceptionHandler(MultipartException.class)

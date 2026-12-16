@@ -251,6 +251,7 @@ function orNull(value: string): string | null {
 
 function toBody(current: AdminProfile): ProfileRequest {
   return {
+    version: current.version,
     fullName: state.fullName.trim(),
     headline: toLocalized(state.headline) ?? {},
     bio: toLocalized(state.bio) ?? {},

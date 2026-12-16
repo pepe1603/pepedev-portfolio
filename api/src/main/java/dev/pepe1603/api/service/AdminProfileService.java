@@ -6,6 +6,7 @@ import dev.pepe1603.api.enums.AuditAction;
 import dev.pepe1603.api.enums.AuditResource;
 import dev.pepe1603.api.repository.ProfileRepository;
 import java.util.ArrayList;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,12 +37,17 @@ public class AdminProfileService {
     @Transactional
     public Profile update(ProfileRequest request) {
         Profile profile = get();
+        if (!Objects.equals(request.version(), profile.getVersion())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El perfil cambió desde que abriste esta página. Recárgala y vuelve a intentarlo");
+        }
         // Los CV anteriores se leen ANTES de aplicar el request: si el request
         // los cambia, después ya no habría forma de saber cuáles eran.
         String oldCvUrlEs = profile.getCvUrlEs();
         String oldCvUrlEn = profile.getCvUrlEn();
         applyRequest(profile, request);
-        Profile saved = profileRepository.save(profile);
+        // Flush: la respuesta tiene que llevar ya la versión nueva, que es la del siguiente PUT.
+        Profile saved = profileRepository.saveAndFlush(profile);
         cacheService.evictProfile();
         // Un CV por idioma: al sustituirlo, el PDF anterior se borra —pero solo
         // si ya no lo usa NADIE. La comprobación es lo que evita el caso malo:
