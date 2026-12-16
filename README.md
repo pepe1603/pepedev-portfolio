@@ -4,8 +4,8 @@ Portafolio web personal orientado a reclutadores y empresas.
 GitHub: <https://github.com/pepe1603>
 
 Sitio con landing, proyectos, certificados, contacto + CV descargable (ES/EN) y un CRM
-privado (acceso discreto + JWT). Backend y frontend terminados; empaquetado en Docker listo,
-pendiente de CI y del despliegue en el VPS.
+privado (acceso discreto + JWT). Backend y frontend terminados; empaquetado en Docker y CI listos,
+pendiente del despliegue en el VPS.
 
 ## Stack
 
@@ -29,7 +29,7 @@ docker compose up -d --build
 # API: http://localhost:8080/actuator/health · Web: http://localhost:3000
 ```
 
-Producción (Caddy con TLS, sin puertos internos expuestos):
+Producción (sin puertos publicados; TLS en el Caddy central del VPS, red Docker externa `web`):
 `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`
 ([docs/PRODUCCION.md](docs/PRODUCCION.md)).
 
@@ -54,7 +54,7 @@ Sin Docker para la app (con Postgres/Redis/Garage del compose levantados):
 api/       # Spring Boot (Maven)
 web/       # Nuxt (ver web/README.md)
 docs/
-docker/    # Dockerfiles, Caddyfile, garage.toml
+docker/    # Dockerfiles, Caddyfile (fragmento para el Caddy central), garage.toml
 scripts/   # backup.sh, garage-init.sh
 docker-compose.yml · docker-compose.prod.yml · .env.example
 ```

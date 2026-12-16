@@ -5,17 +5,17 @@
 
 ## 1. Visión general
 
-**Producción (VPS)** — todo-en-uno con Docker Compose detrás de Caddy (TLS automático):
+**Producción (VPS)** — todo-en-uno con Docker Compose detrás del Caddy central del VPS (contenedor aparte, TLS automático):
 
 ```
                   Internet · HTTPS (dominio)
                             │
           ┌─────────────────▼──────────────────┐
-          │  Caddy :80/:443 (únicos puertos)   │
-          │   ├─ <dominio>        → web    :3000│
-          │   ├─ api.<dominio>    → api    :8080│
-          │   ├─ files.<dominio>  → garage :3902│  (lectura anónima, bucket público)
-          │   └─ s3.<dominio>     → garage :3900│  (solo GET/HEAD firmados: CV)
+          │  Caddy central :80/:443            │
+          │   ├─ <dominio>        → portfolio-web    :3000│
+          │   ├─ api.<dominio>    → portfolio-api    :8080│
+          │   ├─ files.<dominio>  → portfolio-garage :3902│  (lectura anónima, bucket público)
+          │   └─ s3.<dominio>     → portfolio-garage :3900│  (solo GET/HEAD firmados: CV)
           │                                    │
           │  api ──▶ PostgreSQL · Redis · Garage│  (red interna, sin puertos públicos)
           └────────────────────────────────────┘
@@ -29,8 +29,8 @@ Principios:
 
 - **Configuración por entorno**: URLs, API keys y secretos solo por variables de entorno
   (plantilla en `.env.example`).
-- **Misma imagen en dev y prod**: la producción solo añade Caddy y cierra los puertos
-  internos (`docker-compose.prod.yml`). Detalle operativo en [PRODUCCION.md](PRODUCCION.md).
+- **Misma imagen en dev y prod**: la producción solo cierra los puertos y une web, api
+  y garage a la red externa `web` del Caddy central (`docker-compose.prod.yml`). Detalle operativo en [PRODUCCION.md](PRODUCCION.md).
 
 
 ## 2. Decisiones tecnológicas
@@ -81,7 +81,7 @@ pepedev-portfolio/
 ├── docs/
 ├── docker/                       # Dockerfile.api, Dockerfile.web, Caddyfile, garage.toml, entrypoint
 ├── docker-compose.yml            # stack completo (dev)
-├── docker-compose.prod.yml       # override de producción: Caddy + puertos cerrados
+├── docker-compose.prod.yml       # override de producción: puertos cerrados + red `web` del Caddy central
 ├── scripts/                      # backup.sh, garage-init.sh
 └── .env.example
 ```
@@ -90,7 +90,8 @@ pepedev-portfolio/
 
 Un único VPS (Hostinger) ejecuta el compose de producción:
 
-- Caddy es el único servicio con puertos públicos (80/443) y obtiene TLS solo.
+- El Caddy central (`/srv/caddy`, fuera de este compose) es el único con puertos públicos
+  (80/443), obtiene TLS solo y llega al stack por la red Docker externa `web`.
   Rutas y subdominios en [PRODUCCION.md §7](PRODUCCION.md).
 - PostgreSQL, Redis y Garage no se exponen a Internet; la API los alcanza por la red del compose.
 - Firewall: solo 80/443 públicos; SSH por clave.
@@ -102,7 +103,7 @@ Un único VPS (Hostinger) ejecuta el compose de producción:
 | Entorno | Cómo se ejecuta | DB / Cache / S3 | Notas |
 |---|---|---|---|
 | dev | `docker compose up -d --build` (o api/web en el host) | Postgres, Redis y Garage del compose | Puertos publicados en localhost |
-| prod | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` | Los mismos, en red interna | Caddy con TLS |
+| prod | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` | Los mismos, en red interna | TLS en el Caddy central |
 
 Variables de entorno principales (plantilla completa en `.env.example`, nunca versionada):
 
