@@ -124,6 +124,7 @@ export default defineNuxtConfig({
       'admin/certificados/[id]': false,
       'admin/certificados/index': false,
       'admin/certificados/nuevo': false,
+      'admin/experiencias/index': false,
       'admin/index': false,
       'admin/medios/index': false,
       'admin/mensajes/index': false,
