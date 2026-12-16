@@ -176,17 +176,16 @@ function optionalUrl(label: string) {
 
 /**
  * URL de un fichero del bucket (avatar o CV). Vacío es válido (no hay avatar o
- * no hay CV): lo único que se exige es que, si hay algo, acabe en `/files/<uuid>.<ext>`,
+ * no hay CV): lo único que se exige es que, si hay algo, acabe en `/<uuid>.<ext>`,
  * que es la clave con la que la API sirve los objetos. Las pone el propio panel
  * (subida o modal), así que un valor que no encaje es un dato roto, no un error
  * de tecleo.
  */
 function bucketUrl(label: string) {
-  const claveBucket = /\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$/i
   return z
     .string()
     .max(255, `${label} no puede superar 255 caracteres`)
-    .refine(value => value === '' || claveBucket.test(value), `${label} debe ser un archivo del bucket`)
+    .refine(value => value === '' || esUrlDelBucket(value), `${label} debe ser un archivo del bucket`)
 }
 
 const schema = z
@@ -211,7 +210,7 @@ const schema = z
     avatarUrl: optionalUrl('La URL del avatar'),
     // Los CV, en cambio, son siempre del bucket: se sirven por /public/cv/{lang}
     // y ahí una URL externa no aporta nada. La forma es la clave que sirve la
-    // API (.../files/<uuid>.<ext>); no se comprueba el host porque el front no
+    // API (.../<uuid>.<ext>); no se comprueba el host porque el front no
     // conoce APP_STORAGE_PUBLIC_URL.
     cv: z.object({
       es: bucketUrl('La URL del CV en español'),
@@ -430,7 +429,7 @@ const avatarPool = computed(() => {
 
 /** true si el avatar puesto es una URL de fuera del bucket. */
 const avatarExterno = computed(() =>
-  !!state.avatarUrl && !state.avatarUrl.includes('/files/')
+  !!state.avatarUrl && !esUrlDelBucket(state.avatarUrl)
 )
 
 function pickAvatarFile() {
