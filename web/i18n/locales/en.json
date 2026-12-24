@@ -4,6 +4,9 @@
     "description": "Projects, certificates and contact."
   },
   "nav": {
+    "home": "Home",
+    "about": "About",
+    "experience": "Experience",
     "projects": "Projects",
     "certificates": "Certificates",
     "contact": "Contact",
@@ -17,9 +20,9 @@
     "apiDown": "The API is not responding. Please try again in a few seconds."
   },
   "hero": {
-    "viewProjects": "View projects",
-    "badge": "Development portfolio",
-    "description": "Explore my projects and the technologies I use to build software solutions."
+    "role": "Junior Backend Developer",
+    "badge": "Open to new opportunities",
+    "description": "I build REST APIs with Java, Spring Boot and PostgreSQL, and deploy them with Docker on my own VPS."
   },
   "skills": {
     "headline": "TECHNOLOGIES AND TOOLS",
@@ -90,7 +93,6 @@
     "messagePh": "Tell me the details of your proposal...",
     "send": "Send message",
     "privacy": "Your data will only be used to reply to your message.",
-    "website": "Website",
     "copied": "Email copied",
     "copyFail": "Couldn't copy the email",
     "copyEmail": "Copy email",
@@ -103,6 +105,11 @@
     }
   },
   "projects": {
+    "more": "More ({n})",
+    "less": "Less",
+    "homeHeadline": "RECENT WORK",
+    "homeDescription": "A selection of what I have built.",
+    "viewAll": "View all projects",
     "seoTitle": "Projects — pepedev",
     "seoDescription": "Explore published projects, technologies and developments.",
     "title": "Projects",
@@ -146,6 +153,10 @@
     "backAll": "Back to all projects"
   },
   "certificates": {
+    "homeHeadline": "TRAINING",
+    "homeDescription": "Certificates and courses that back up what I can do.",
+    "viewAll": "View all certificates",
+    "viewCredential": "View credential: {title}",
     "seoTitle": "Certificates — pepedev",
     "seoDescription": "Certificates and courses with issuer, date and credential.",
     "title": "Certificates",
@@ -246,9 +257,13 @@
       "exhausted": "You have used all your attempts. Sign in again to get a new code.",
       "restart": "Sign in again",
       "totpTitle": "Two-step verification",
-      "totpText": "Enter the 6-digit code from your authenticator app or one of your recovery codes.",
-      "totpLabel": "App or recovery code",
-      "totpPlaceholder": "123456 or abcde-fghij"
+      "totpText": "Enter the 6-digit code from your authenticator app.",
+      "totpLabel": "6-digit code from the app",
+      "recoveryText": "Enter one of your recovery codes. Each one works only once.",
+      "recoveryLabel": "Recovery code",
+      "recoveryPlaceholder": "abcde-fghij",
+      "useRecovery": "Use a recovery code",
+      "useApp": "Use the app code"
     },
     "recover": {
       "seoTitle": "Recover password — pepedev",

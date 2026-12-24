@@ -4,6 +4,9 @@
     "description": "Proyectos, certificados y contacto."
   },
   "nav": {
+    "home": "Inicio",
+    "about": "Sobre mí",
+    "experience": "Experiencia",
     "projects": "Proyectos",
     "certificates": "Certificados",
     "contact": "Contacto",
@@ -17,9 +20,9 @@
     "apiDown": "La API no está respondiendo. Inténtalo de nuevo en unos segundos."
   },
   "hero": {
-    "viewProjects": "Ver proyectos",
-    "badge": "Portfolio de desarrollo",
-    "description": "Explora mis proyectos y las tecnologías que utilizo para construir soluciones de software."
+    "role": "Desarrollador Backend Jr.",
+    "badge": "Abierto a nuevas oportunidades",
+    "description": "Construyo APIs REST con Java, Spring Boot y PostgreSQL, y las despliego con Docker en mi propio VPS."
   },
   "skills": {
     "headline": "TECNOLOGÍAS Y HERRAMIENTAS",
@@ -90,7 +93,6 @@
     "messagePh": "Cuéntame los detalles de tu propuesta...",
     "send": "Enviar mensaje",
     "privacy": "Tus datos se utilizarán para responder a tu mensaje.",
-    "website": "Sitio web",
     "copied": "Correo copiado",
     "copyFail": "No se pudo copiar el correo",
     "copyEmail": "Copiar correo",
@@ -103,6 +105,11 @@
     }
   },
   "projects": {
+    "more": "Más ({n})",
+    "less": "Menos",
+    "homeHeadline": "TRABAJO RECIENTE",
+    "homeDescription": "Una selección de lo que he construido.",
+    "viewAll": "Ver todos los proyectos",
     "seoTitle": "Proyectos — pepedev",
     "seoDescription": "Explora proyectos, tecnologías y desarrollos publicados.",
     "title": "Proyectos",
@@ -146,6 +153,10 @@
     "backAll": "Volver a todos los proyectos"
   },
   "certificates": {
+    "homeHeadline": "FORMACIÓN",
+    "homeDescription": "Certificados y cursos que respaldan lo que sé hacer.",
+    "viewAll": "Ver todos los certificados",
+    "viewCredential": "Ver credencial: {title}",
     "seoTitle": "Certificados — pepedev",
     "seoDescription": "Certificados y cursos con su emisor, fecha y credencial.",
     "title": "Certificados",
@@ -246,9 +257,13 @@
       "exhausted": "Has agotado los intentos. Vuelve a iniciar sesión para recibir un código nuevo.",
       "restart": "Volver a iniciar sesión",
       "totpTitle": "Verificación en dos pasos",
-      "totpText": "Escribe el código de 6 dígitos de tu app autenticadora o uno de tus códigos de recuperación.",
-      "totpLabel": "Código de la app o de recuperación",
-      "totpPlaceholder": "123456 o abcde-fghij"
+      "totpText": "Escribe el código de 6 dígitos de tu app autenticadora.",
+      "totpLabel": "Código de 6 dígitos de la app",
+      "recoveryText": "Escribe uno de tus códigos de recuperación. Cada uno sirve una sola vez.",
+      "recoveryLabel": "Código de recuperación",
+      "recoveryPlaceholder": "abcde-fghij",
+      "useRecovery": "Usar un código de recuperación",
+      "useApp": "Usar el código de la app"
     },
     "recover": {
       "seoTitle": "Recuperar contraseña — pepedev",

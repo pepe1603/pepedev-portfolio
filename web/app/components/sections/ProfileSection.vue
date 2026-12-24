@@ -60,10 +60,6 @@ const socialLinks = computed<SocialLink[]>(() => {
     links.push({ label: 'LinkedIn', icon: 'i-simple-icons-linkedin', to: props.profile.linkedinUrl, external: true })
   }
 
-  if (props.profile.websiteUrl) {
-    links.push({ label: 'Web', icon: 'i-lucide-globe', to: props.profile.websiteUrl, external: true })
-  }
-
   if (props.profile.emailPublic) {
     links.push({ label: 'Email', icon: 'i-lucide-mail', to: `mailto:${props.profile.emailPublic}`, external: false })
   }

@@ -6,46 +6,31 @@
 // mismo GradientTitle, pero con los datos del profile público en vez del
 // texto de ejemplo del sistema de diseño.
 //
-// El headline va arriba (kicker) y el nombre grande en el slot title
+// La etiqueta va arriba (kicker) y el nombre grande en el slot title
 // porque UPageHero envuelve ese slot en un <h1>: GradientTitle va como
 // span para no meter un <h1> dentro de otro <h1>.
 // ======================================================================
 import type { ProfilePublicDTO } from '~/utils/types'
 
-defineProps<{
+const props = defineProps<{
   profile: ProfilePublicDTO
+  cvUrl?: string
 }>()
 
-// Los tres CTA de la navegación pública. Contacto es un ancla de esta
-// misma página (id="contacto" en ContactSection), no una ruta: no existe
-// /contacto en el portfolio.
+// Único CTA: el CV (misma lógica que Sobre mí, el padre pasa useCvLink).
+// Proyectos, GitHub y LinkedIn ya tienen su sitio en la navegación y en las secciones.
 const { t } = useI18n()
-const localePath = useLocalePath()
 
-const links = computed(() => [
-  {
-    label: t('hero.viewProjects'),
-    to: localePath('/proyectos'),
-    size: 'lg' as const,
-    icon: 'i-lucide-folder-kanban'
-  },
-  {
-    label: t('nav.certificates'),
-    to: localePath('/certificados'),
-    size: 'lg' as const,
-    color: 'neutral' as const,
-    variant: 'outline' as const,
-    icon: 'i-lucide-award'
-  },
-  {
-    label: t('nav.contact'),
-    to: localePath('/#contacto'),
-    size: 'lg' as const,
-    color: 'neutral' as const,
-    variant: 'outline' as const,
-    icon: 'i-lucide-mail'
-  }
-])
+const links = computed(() => props.cvUrl
+  ? [{
+      label: t('profile.downloadCv'),
+      href: props.cvUrl,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      size: 'lg' as const,
+      icon: 'i-lucide-file-down'
+    }]
+  : [])
 </script>
 
 <template>
@@ -73,9 +58,9 @@ const links = computed(() => [
                px-3 py-1.5 text-sm font-medium
                text-muted backdrop-blur"
       >
-        <UIcon
-          name="i-lucide-code-2"
-          class="size-4 text-primary"
+        <span
+          aria-hidden="true"
+          class="size-2 rounded-full bg-primary"
         />
         {{ t('hero.badge') }}
       </span>
@@ -86,8 +71,11 @@ const links = computed(() => [
         as="span"
         size="xl"
       >
-        {{ profile.headline }}
+        {{ profile.fullName || 'José Colombio González' }}
       </GradientTitle>
+      <span class="mt-3 block text-2xl font-semibold text-highlighted sm:text-3xl">
+        {{ t('hero.role') }}
+      </span>
     </template>
 
     <template #description>
