@@ -295,7 +295,7 @@
       "errMatch": "Passwords don't match",
       "done": "Password updated. Sign in with the new one.",
       "failed": "Could not update the password",
-      "request": "Request a link",
+      "request": "Request a new link",
       "invalidToken": "The link is invalid or has expired. Request a new one."
     },
     "tooMany": "Too many attempts: sign-in is temporarily locked. Try again in {wait}.",

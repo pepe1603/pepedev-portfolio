@@ -48,6 +48,13 @@ function startLock(seconds: number, kind: 'rate' | 'down' = 'rate') {
 
 onBeforeUnmount(() => clearInterval(lockTimer))
 
+// "¿Olvidaste tu contraseña?" lleva el email ya escrito a /recuperar. UAuthForm guarda el
+// estado por dentro, así que se lee del campo en el momento del clic.
+function goRecover() {
+  const email = document.querySelector<HTMLInputElement>('input[name="email"]')?.value.trim()
+  return navigateTo({ path: localePath('/recuperar'), query: email ? { email } : {} })
+}
+
 const fields: AuthFormField[] = [
   {
     name: 'email',
@@ -134,6 +141,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           :to="localePath('/recuperar')"
           class="text-primary font-medium"
           tabindex="-1"
+          @click.prevent="goRecover"
         >
           {{ t('auth.login.forgot') }}
         </ULink>

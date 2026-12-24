@@ -295,7 +295,7 @@
       "errMatch": "Las contraseñas no coinciden",
       "done": "Contraseña actualizada. Inicia sesión con la nueva.",
       "failed": "No se pudo actualizar la contraseña",
-      "request": "Solicitar un enlace",
+      "request": "Solicitar un nuevo enlace",
       "invalidToken": "El enlace no es válido o ha caducado. Solicita uno nuevo."
     },
     "tooMany": "Demasiados intentos: el acceso está bloqueado temporalmente. Inténtalo de nuevo en {wait}.",

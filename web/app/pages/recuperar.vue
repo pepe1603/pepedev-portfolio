@@ -23,6 +23,10 @@ useSeoMeta({ title: t('auth.recover.seoTitle'), robots: 'noindex' })
 
 const auth = useAuthApi()
 
+// Email que trae el login; el campo sigue siendo editable.
+const route = useRoute()
+const emailFromLogin = typeof route.query.email === 'string' ? route.query.email : ''
+
 const fields: AuthFormField[] = [
   {
     name: 'email',
@@ -31,7 +35,8 @@ const fields: AuthFormField[] = [
     placeholder: t('auth.emailPh'),
     required: true,
     autocomplete: 'username',
-    autofocus: true
+    autofocus: true,
+    defaultValue: emailFromLogin
   }
 ]
 
