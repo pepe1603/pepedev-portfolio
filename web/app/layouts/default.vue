@@ -19,10 +19,23 @@ const isMenuOpen = ref(false)
 const navLinks = computed(() => [
   { label: t('nav.about'), to: localePath('/#perfil') },
   { label: t('nav.experience'), to: localePath('/#experiencia') },
-  { label: t('nav.projects'), to: localePath('/proyectos') },
+  { label: t('nav.projects'), to: localePath('/#proyectos') },
   { label: t('nav.certificates'), to: localePath('/certificados') },
   { label: t('nav.contact'), to: localePath('/#contacto') }
 ])
+
+// En móvil el menú bloquea el scroll del body mientras está abierto, y el scroll
+// al ancla de Nuxt se dispara justo en ese momento y se pierde. Se cierra el menú
+// y se vuelve a desplazar al ancla cuando ya se ha desbloqueado.
+const route = useRoute()
+function onMobileNav(to: string) {
+  isMenuOpen.value = false
+  const hash = new URL(to, 'http://x').hash
+  if (!hash) return
+  setTimeout(() => {
+    if (route.hash === hash) document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
+  }, 400)
+}
 
 // Atajo oculto al panel: Ctrl+Shift+U / ⌘+Shift+U. La web pública no tiene
 // ningún enlace visible hacia /admin; esta es la vía de acceso. Solo se
@@ -88,7 +101,7 @@ useAdminShortcut()
             variant="ghost"
             block
             class="justify-start"
-            @click="isMenuOpen = false"
+            @click="onMobileNav(link.to)"
           />
 
           <!-- Idioma (móvil): a mano en el menú de la cabecera. -->
