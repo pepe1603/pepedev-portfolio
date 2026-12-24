@@ -61,7 +61,8 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
         <li
           v-for="c in items"
           :key="`${c.issuer}-${c.title}`"
-          class="w-[calc(50%-0.375rem)] sm:w-44 lg:w-48"
+          data-tile
+          class="w-[calc(50%-0.375rem)] sm:w-52 lg:w-60 xl:w-64"
         >
           <NuxtLink
             :to="c.credentialUrl ?? localePath('/certificados')"
@@ -93,7 +94,7 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
                 <FeaturedBadge size="md" />
               </div>
             </div>
-            <h3 class="line-clamp-2 text-xs font-semibold leading-snug text-highlighted transition-colors group-hover:text-primary sm:text-sm">
+            <h3 class="line-clamp-2 text-xs font-semibold leading-snug text-highlighted transition-colors group-hover:text-primary sm:text-sm lg:text-base">
               {{ c.title }}
             </h3>
             <p class="mt-auto truncate text-xs text-muted">

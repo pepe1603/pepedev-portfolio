@@ -264,8 +264,8 @@ useSeoMeta({
               >
                 <span>{{ t('certificates.viewDetails') }}</span>
                 <UIcon
-                  name="i-lucide-arrow-right"
-                  class="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
+                  name="i-lucide-rocket"
+                  class="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
                   aria-hidden="true"
                 />
               </div>

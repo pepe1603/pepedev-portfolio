@@ -338,6 +338,20 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
         <!-- Tarjetas por debajo de lg: la tabla mide ~798 px y en pantallas
              estrechas el menu de acciones quedaba fuera de vista. -->
         <div class="flex flex-col gap-3 xl:hidden">
+          <div class="flex items-center justify-end gap-1 text-xs text-muted">
+            <span>Toca una tarjeta para abrirla</span>
+            <UTooltip text="Haz clic en una tarjeta para abrir el certificado; los tres puntos abren las acciones">
+              <UButton
+                icon="i-lucide-circle-help"
+                color="neutral"
+                variant="link"
+                size="sm"
+                square
+                aria-label="Ayuda: haz clic en una tarjeta para abrir el certificado"
+              />
+            </UTooltip>
+          </div>
+
           <UCard
             v-for="certificate in visibleCertificates"
             :key="certificate.id"
@@ -387,6 +401,27 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
                 <span class="min-w-0 text-lg font-semibold tracking-tight text-highlighted transition-colors group-hover:text-primary">
                   {{ localizedText(certificate.title) || '(sin título)' }}
                 </span>
+                <div
+                  class="-me-2 -mt-1 shrink-0"
+                  @click.stop
+                  @keydown.stop
+                >
+                  <UDropdownMenu
+                    :items="rowActions(certificate)"
+                    :content="{ align: 'end' }"
+                  >
+                    <UButton
+                      icon="i-lucide-ellipsis"
+                      color="neutral"
+                      variant="ghost"
+                      size="xl"
+                      square
+                      class="text-muted group-hover:text-primary"
+                      :ui="{ leadingIcon: 'size-6' }"
+                      aria-label="Acciones del certificado"
+                    />
+                  </UDropdownMenu>
+                </div>
               </div>
               <p class="text-sm font-medium text-muted">
                 {{ certificate.issuer }}
@@ -411,39 +446,6 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
                 </span>
               </div>
             </div>
-
-            <template #footer>
-              <div
-                class="flex w-full items-center justify-between"
-                @click.stop
-                @keydown.stop
-              >
-                <UTooltip text="Haz clic en la tarjeta para abrir el certificado">
-                  <UButton
-                    icon="i-lucide-circle-help"
-                    color="neutral"
-                    variant="ghost"
-                    square
-                    aria-label="Haz clic en la tarjeta para abrir el certificado"
-                  />
-                </UTooltip>
-
-                <UDropdownMenu
-                  :items="rowActions(certificate)"
-                  :content="{ align: 'end' }"
-                >
-                  <UButton
-                    icon="i-lucide-ellipsis"
-                    color="neutral"
-                    variant="soft"
-                    size="xl"
-                    square
-                    :ui="{ leadingIcon: 'size-6' }"
-                    aria-label="Acciones del certificado"
-                  />
-                </UDropdownMenu>
-              </div>
-            </template>
           </UCard>
         </div>
 

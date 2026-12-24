@@ -327,6 +327,20 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
              (1024 px) y no sm porque el corte de 640 px seguiria dejando la
              tabla apretada entre 640 y 735 px. -->
         <div class="flex flex-col gap-3 xl:hidden">
+          <div class="flex items-center justify-end gap-1 text-xs text-muted">
+            <span>Toca una tarjeta para abrirla</span>
+            <UTooltip text="Haz clic en una tarjeta para abrir el proyecto; los tres puntos abren las acciones">
+              <UButton
+                icon="i-lucide-circle-help"
+                color="neutral"
+                variant="link"
+                size="sm"
+                square
+                aria-label="Ayuda: haz clic en una tarjeta para abrir el proyecto"
+              />
+            </UTooltip>
+          </div>
+
           <UCard
             v-for="project in visibleProjects"
             :key="project.id"
@@ -376,6 +390,27 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
                 <span class="min-w-0 text-lg font-semibold tracking-tight text-highlighted transition-colors group-hover:text-primary">
                   {{ localizedText(project.title) || '(sin título)' }}
                 </span>
+                <div
+                  class="-me-2 -mt-1 shrink-0"
+                  @click.stop
+                  @keydown.stop
+                >
+                  <UDropdownMenu
+                    :items="rowActions(project)"
+                    :content="{ align: 'end' }"
+                  >
+                    <UButton
+                      icon="i-lucide-ellipsis"
+                      color="neutral"
+                      variant="ghost"
+                      size="xl"
+                      square
+                      class="text-muted group-hover:text-primary"
+                      :ui="{ leadingIcon: 'size-6' }"
+                      aria-label="Acciones del proyecto"
+                    />
+                  </UDropdownMenu>
+                </div>
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
@@ -416,39 +451,6 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
                 Actualizado el {{ adminDate(project.updatedAt) }}
               </p>
             </div>
-
-            <template #footer>
-              <div
-                class="flex w-full items-center justify-between"
-                @click.stop
-                @keydown.stop
-              >
-                <UTooltip text="Haz clic en la tarjeta para abrir el proyecto">
-                  <UButton
-                    icon="i-lucide-circle-help"
-                    color="neutral"
-                    variant="ghost"
-                    square
-                    aria-label="Haz clic en la tarjeta para abrir el proyecto"
-                  />
-                </UTooltip>
-
-                <UDropdownMenu
-                  :items="rowActions(project)"
-                  :content="{ align: 'end' }"
-                >
-                  <UButton
-                    icon="i-lucide-ellipsis"
-                    color="neutral"
-                    variant="soft"
-                    size="xl"
-                    square
-                    :ui="{ leadingIcon: 'size-6' }"
-                    aria-label="Acciones del proyecto"
-                  />
-                </UDropdownMenu>
-              </div>
-            </template>
           </UCard>
         </div>
 

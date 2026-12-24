@@ -317,3 +317,22 @@ section[id] {
     }
   }
 }
+
+/* Entrada de las tarjetas de certificados en la home: cada una sube y se amplía al entrar en
+   pantalla, escalonadas por columna. Solo transform/opacity; sin soporte o con
+   prefers-reduced-motion no se aplica nada. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-tile] {
+      animation: tile-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+    [data-tile]:nth-child(3n + 2) { --ty: 56px; }
+    [data-tile]:nth-child(3n + 1), [data-tile]:nth-child(3n) { --ty: 36px; }
+    @keyframes tile-in {
+      from { opacity: 0; transform: translateY(var(--ty)) scale(0.9); }
+      to { opacity: 1; transform: none; }
+    }
+  }
+}
