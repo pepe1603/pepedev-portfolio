@@ -81,6 +81,8 @@ const period = computed(() => {
 useSeoMeta({
   title: () => (project.value ? `${project.value.title} — pepedev` : t('project.seoTitle')),
   description: () => project.value?.summary ?? t('project.seoDescription'),
+  ogTitle: () => (project.value ? `${project.value.title} — pepedev` : t('project.seoTitle')),
+  ogDescription: () => project.value?.summary ?? t('project.seoDescription'),
   ogType: 'article',
   // La miniatura del propio proyecto como imagen social; sin ella se
   // queda con el og:url global, sin imagen inventada.

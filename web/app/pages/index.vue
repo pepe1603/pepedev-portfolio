@@ -31,6 +31,10 @@ useSeoMeta({
     ? `${profile.value.fullName} — ${profile.value.headline}`
     : t('seo.title'),
   description: () => profile.value?.headline ?? t('seo.description'),
+  ogTitle: () => profile.value
+    ? `${profile.value.fullName} — ${profile.value.headline}`
+    : t('seo.title'),
+  ogDescription: () => profile.value?.headline ?? t('seo.description'),
   // El avatar real del perfil como imagen social; si no hay, la página
   // queda con el og:url global sin imagen, que es preferible a una
   // imagen inventada.

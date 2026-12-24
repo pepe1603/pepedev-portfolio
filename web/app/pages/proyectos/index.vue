@@ -39,7 +39,9 @@ function toggleStack(key: string) {
 
 useSeoMeta({
   title: () => t('projects.seoTitle'),
-  description: () => t('projects.seoDescription')
+  description: () => t('projects.seoDescription'),
+  ogTitle: () => t('projects.seoTitle'),
+  ogDescription: () => t('projects.seoDescription')
 })
 </script>
 
