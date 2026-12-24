@@ -4,7 +4,7 @@
 //
 // Segundo paso cuando el login responde 202. El challengeId viene por query
 // (lo pone la página de login). Se acepta el código de 6 dígitos de la app
-// autenticadora o un código de recuperación (un solo uso). El challenge caduca
+// autenticadora (casillas numéricas) o un código de recuperación (un solo uso, otro modo). El challenge caduca
 // en 5 minutos y admite 5 intentos.
 // ======================================================================
 import type { ApiError } from '~/composables/useApi'
@@ -27,7 +27,15 @@ const { notify } = useAppNotify()
 const challengeId = typeof route.query.challenge === 'string' ? route.query.challenge : ''
 const redirectTarget = safeRedirect(route.query.redirect)
 
-const code = ref('')
+const PIN_LENGTH = 6
+// Código de la app: 6 casillas numéricas (autocompletado de SMS/gestor con `otp`, sin envío
+// automático al completar). Los códigos de recuperación son alfanuméricos y no caben en ellas,
+// así que tienen su propio modo con el campo de texto de siempre.
+const pin = ref<number[]>([])
+const recoveryCode = ref('')
+const useRecovery = ref(false)
+const code = computed(() => useRecovery.value ? recoveryCode.value.trim() : pin.value.join(''))
+const canSubmit = computed(() => useRecovery.value ? !!code.value : code.value.length === PIN_LENGTH)
 const error = ref('')
 const loading = ref(false)
 const attempts = ref(0)
@@ -46,8 +54,8 @@ function wrongMessage() {
 }
 
 async function verify() {
-  const value = code.value.trim()
-  if (loading.value || !value) {
+  const value = code.value
+  if (loading.value || !canSubmit.value) {
     return
   }
 
@@ -67,7 +75,8 @@ async function verify() {
         : problem?.status === 401
           ? wrongMessage()
           : t('auth.verify.wrong')
-    code.value = ''
+    pin.value = []
+    recoveryCode.value = ''
   } finally {
     loading.value = false
   }
@@ -107,7 +116,7 @@ async function verify() {
           {{ t('auth.verify.totpTitle') }}
         </h1>
         <p class="text-muted text-sm">
-          {{ t('auth.verify.totpText') }}
+          {{ useRecovery ? t('auth.verify.recoveryText') : t('auth.verify.totpText') }}
         </p>
       </div>
 
@@ -133,14 +142,28 @@ async function verify() {
         class="flex flex-col gap-4"
         @submit.prevent="verify"
       >
-        <UInput
-          v-model="code"
+        <UPinInput
+          v-if="!useRecovery"
+          v-model="pin"
+          :length="PIN_LENGTH"
+          type="number"
+          otp
           autofocus
-          autocomplete="one-time-code"
+          size="xl"
+          class="justify-center"
+          :disabled="loading"
+          :aria-label="t('auth.verify.totpLabel')"
+        />
+
+        <UInput
+          v-else
+          v-model="recoveryCode"
+          autofocus
+          autocomplete="off"
           class="w-full"
           :disabled="loading"
-          :placeholder="t('auth.verify.totpPlaceholder')"
-          :aria-label="t('auth.verify.totpLabel')"
+          :placeholder="t('auth.verify.recoveryPlaceholder')"
+          :aria-label="t('auth.verify.recoveryLabel')"
         />
 
         <UButton
@@ -148,7 +171,17 @@ async function verify() {
           :label="t('auth.verify.submit')"
           block
           :loading="loading"
-          :disabled="!code.trim()"
+          :disabled="!canSubmit"
+        />
+
+        <UButton
+          type="button"
+          :label="useRecovery ? t('auth.verify.useApp') : t('auth.verify.useRecovery')"
+          color="neutral"
+          variant="link"
+          class="self-center"
+          :disabled="loading"
+          @click="useRecovery = !useRecovery"
         />
       </form>
 
