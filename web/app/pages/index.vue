@@ -80,6 +80,12 @@ useHead({
 
 const cvLink = useCvLink(profile)
 
+const { data: certificates, pending: certificatesPending, error: certificatesError } = await useAsyncData(
+  'home-certificates',
+  () => api.getPublic<CertificatePublicDTO[]>('/public/certificates'),
+  { watch: [lang] }
+)
+
 // Proyectos con su propia petición: si falla, la home sigue mostrando el resto.
 const { data: projects, pending: projectsPending, error: projectsError } = await useAsyncData(
   'home-projects',
@@ -148,6 +154,14 @@ const contactLinks = computed(() => {
 
         <RevealOnScroll animation="blur">
           <SkillsSection :skills="profile.skills" />
+        </RevealOnScroll>
+
+        <RevealOnScroll animation="blur">
+          <CertificatesSection
+            :certificates="certificates"
+            :pending="certificatesPending"
+            :error="!!certificatesError"
+          />
         </RevealOnScroll>
 
         <RevealOnScroll animation="blur">

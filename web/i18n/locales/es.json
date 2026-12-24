@@ -4,6 +4,7 @@
     "description": "Proyectos, certificados y contacto."
   },
   "nav": {
+    "home": "Inicio",
     "about": "Sobre mí",
     "experience": "Experiencia",
     "projects": "Proyectos",
@@ -152,6 +153,10 @@
     "backAll": "Volver a todos los proyectos"
   },
   "certificates": {
+    "homeHeadline": "FORMACIÓN",
+    "homeDescription": "Certificados y cursos que respaldan lo que sé hacer.",
+    "viewAll": "Ver todos los certificados",
+    "viewCredential": "Ver credencial: {title}",
     "seoTitle": "Certificados — pepedev",
     "seoDescription": "Certificados y cursos con su emisor, fecha y credencial.",
     "title": "Certificados",
