@@ -106,6 +106,9 @@
     }
   },
   "projects": {
+    "homeHeadline": "RECENT WORK",
+    "homeDescription": "A selection of what I have built.",
+    "viewAll": "View all projects",
     "seoTitle": "Projects — pepedev",
     "seoDescription": "Explore published projects, technologies and developments.",
     "title": "Projects",

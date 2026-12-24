@@ -80,6 +80,13 @@ useHead({
 
 const cvLink = useCvLink(profile)
 
+// Proyectos con su propia petición: si falla, la home sigue mostrando el resto.
+const { data: projects, pending: projectsPending, error: projectsError } = await useAsyncData(
+  'home-projects',
+  () => api.getPublic<ProjectSummaryDTO[]>('/public/projects'),
+  { watch: [lang] }
+)
+
 const contactLinks = computed(() => {
   const p = profile.value
   if (!p) return []
@@ -136,6 +143,14 @@ const contactLinks = computed(() => {
       <div class="flex flex-col gap-20 sm:gap-24 lg:gap-28">
         <RevealOnScroll animation="blur">
           <ProfileSection :profile="profile" />
+        </RevealOnScroll>
+
+        <RevealOnScroll animation="blur">
+          <ProjectsSection
+            :projects="projects"
+            :pending="projectsPending"
+            :error="!!projectsError"
+          />
         </RevealOnScroll>
 
         <RevealOnScroll animation="blur">
