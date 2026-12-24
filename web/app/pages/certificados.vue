@@ -231,17 +231,7 @@ useSeoMeta({
                 v-if="certificate.featured"
                 class="absolute left-3 top-3"
               >
-                <UBadge
-                  color="primary"
-                  variant="solid"
-                  size="sm"
-                >
-                  <UIcon
-                    name="i-lucide-star"
-                    class="mr-1 size-3 sm:size-4"
-                  />
-                  {{ t('projects.featured') }}
-                </UBadge>
+                <FeaturedBadge />
               </div>
             </div>
 
@@ -328,17 +318,7 @@ useSeoMeta({
                   {{ kindLabels[selectedCertificate.kind] ?? selectedCertificate.kind }}
                 </UBadge>
 
-                <UBadge
-                  v-if="selectedCertificate.featured"
-                  color="primary"
-                  variant="soft"
-                >
-                  <UIcon
-                    name="i-lucide-star"
-                    class="mr-1 size-3.5"
-                  />
-                  {{ t('projects.featured') }}
-                </UBadge>
+                <FeaturedBadge v-if="selectedCertificate.featured" />
               </div>
 
               <!-- Información completa disponible -->
