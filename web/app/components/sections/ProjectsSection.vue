@@ -32,13 +32,13 @@ const items = computed(() => (props.projects ?? []).slice(0, 3))
 
     <div
       v-else-if="pending && !items.length"
-      class="flex flex-col gap-5"
+      class="mx-auto flex w-full max-w-3xl flex-col gap-3 sm:gap-4"
       aria-busy="true"
     >
       <USkeleton
         v-for="n in 3"
         :key="n"
-        class="h-64 rounded-2xl"
+        class="h-20 rounded-2xl sm:h-28"
       />
     </div>
 
@@ -55,7 +55,7 @@ const items = computed(() => (props.projects ?? []).slice(0, 3))
       v-else
       class="flex flex-col gap-8"
     >
-      <div class="flex flex-col gap-5">
+      <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 sm:gap-4">
         <div
           v-for="project in items"
           :key="project.slug"

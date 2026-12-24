@@ -24,9 +24,9 @@ const maxTech = 3
   >
     <UCard
       v-if="compact"
-      :ui="{ root: CARD_INTERACTIVA, body: 'p-3 sm:p-4' }"
+      :ui="{ root: CARD_INTERACTIVA, body: 'p-2.5 sm:p-3 lg:p-4' }"
     >
-      <div class="flex items-center gap-4 sm:gap-6">
+      <div class="flex items-center gap-3 sm:gap-5">
         <NuxtImg
           v-if="project.thumbnailUrl"
           :src="project.thumbnailUrl"
@@ -34,38 +34,38 @@ const maxTech = 3
           width="480"
           height="270"
           loading="lazy"
-          class="aspect-video w-32 shrink-0 rounded-xl bg-elevated object-cover sm:w-56 lg:w-72"
+          class="aspect-video w-24 shrink-0 rounded-lg bg-elevated object-cover sm:w-40 sm:rounded-xl md:w-48 lg:w-56"
         />
         <div
           v-else
-          class="flex aspect-video w-32 shrink-0 items-center justify-center rounded-xl bg-elevated text-muted sm:w-56 lg:w-72"
+          class="flex aspect-video w-24 shrink-0 items-center justify-center rounded-lg bg-elevated text-muted sm:w-40 sm:rounded-xl md:w-48 lg:w-56"
           aria-hidden="true"
         >
           <UIcon
             name="i-lucide-panels-top-left"
-            class="size-10"
+            class="size-8 sm:size-10"
           />
         </div>
 
-        <div class="flex min-w-0 flex-1 flex-col gap-3">
-          <h3 class="text-base font-semibold tracking-tight text-highlighted transition-colors group-hover:text-primary sm:text-xl">
+        <div class="flex min-w-0 flex-1 flex-col gap-2 sm:gap-3">
+          <h3 class="line-clamp-2 text-sm font-semibold tracking-tight text-highlighted transition-colors group-hover:text-primary sm:text-base lg:text-lg">
             {{ project.title }}
           </h3>
 
           <ul
             v-if="project.stack.length"
-            class="flex flex-wrap items-center gap-2"
+            class="flex flex-wrap items-center gap-1.5 sm:gap-2"
             :aria-label="t('projects.techUsed')"
           >
             <li
               v-for="tech in project.stack.slice(0, 5)"
               :key="tech"
               :title="tech"
-              class="flex size-8 items-center justify-center rounded-md border border-default bg-elevated text-muted transition-colors group-hover:border-primary/40 group-hover:text-primary"
+              class="flex size-7 items-center justify-center rounded-md sm:size-8 border border-default bg-elevated text-muted transition-colors group-hover:border-primary/40 group-hover:text-primary"
             >
               <UIcon
                 :name="getTechIcon(tech)"
-                class="size-4"
+                class="size-3.5 sm:size-4"
               />
               <span class="sr-only">{{ tech }}</span>
             </li>
@@ -74,7 +74,7 @@ const maxTech = 3
 
         <UIcon
           name="i-lucide-rocket"
-          class="hidden size-5 shrink-0 text-muted transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:text-primary sm:block motion-reduce:transition-none"
+          class="hidden size-5 shrink-0 text-muted transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:text-primary md:block motion-reduce:transition-none"
           aria-hidden="true"
         />
       </div>
