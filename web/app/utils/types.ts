@@ -23,6 +23,8 @@ export interface Experience {
 
 export interface ProfilePublicDTO {
   fullName: string
+  /** Nombre corto del Hero; null o ausente (caché vieja) = usar fullName. */
+  displayName?: string | null
   headline: string
   bio: string
   location: string

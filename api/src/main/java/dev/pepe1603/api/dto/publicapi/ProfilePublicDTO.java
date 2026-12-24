@@ -7,6 +7,7 @@ import java.util.List;
 
 public record ProfilePublicDTO(
         String fullName,
+        String displayName,
         String headline,
         String bio,
         String location,

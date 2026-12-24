@@ -242,6 +242,7 @@ export interface AdminProfile {
   /** Control de concurrencia: se reenvía en el PUT y la API responde 409 si ya cambió. */
   version: number
   fullName: string
+  displayName: string | null
   headline: LocalizedText | null
   bio: LocalizedText | null
   location: string | null
@@ -270,6 +271,7 @@ export interface AdminProfile {
 export interface ProfileRequest {
   version: number
   fullName: string
+  displayName?: string | null
   headline: LocalizedText
   bio: LocalizedText
   location?: string | null

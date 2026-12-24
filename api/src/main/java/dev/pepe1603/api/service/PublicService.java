@@ -77,6 +77,7 @@ public class PublicService {
     private ProfilePublicDTO toProfileDTO(Profile p, String lang) {
         return new ProfilePublicDTO(
                 p.getFullName(),
+                p.getDisplayName(),
                 LocalizedText.resolve(p.getHeadline(), lang),
                 LocalizedText.resolve(p.getBio(), lang),
                 p.getLocation(),
