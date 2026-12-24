@@ -367,17 +367,7 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
                 v-if="project.featured"
                 class="absolute left-3 top-3"
               >
-                <UBadge
-                  color="primary"
-                  variant="solid"
-                  size="sm"
-                >
-                  <UIcon
-                    name="i-lucide-star"
-                    class="mr-1 size-3"
-                  />
-                  Destacado
-                </UBadge>
+                <FeaturedBadge />
               </div>
             </div>
 
@@ -435,8 +425,8 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
             <div class="flex items-center gap-2 border-t border-default pt-3 text-sm font-medium text-primary">
               <span>Editar</span>
               <UIcon
-                name="i-lucide-arrow-right"
-                class="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
+                name="i-lucide-rocket"
+                class="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
                 aria-hidden="true"
               />
             </div>
@@ -494,12 +484,7 @@ function rowActions(project: AdminProject): DropdownMenuItem[][] {
           </template>
 
           <template #featured-cell="{ row }">
-            <UIcon
-              v-if="row.original.featured"
-              name="i-lucide-star"
-              class="text-warning size-4"
-              aria-label="Destacado"
-            />
+            <FeaturedBadge v-if="row.original.featured" />
             <span
               v-else
               class="text-dimmed text-xs"

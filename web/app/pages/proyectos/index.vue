@@ -92,7 +92,6 @@ useSeoMeta({
                 :aria-pressed="selectedStack === group.key"
                 :color="selectedStack === group.key ? 'primary' : 'neutral'"
                 :variant="selectedStack === group.key ? 'soft' : 'ghost'"
-                :class="selectedStack === group.key ? 'ring-2 ring-primary' : ''"
                 class="size-10 justify-center p-0"
                 @click="toggleStack(group.key)"
               >
@@ -115,7 +114,7 @@ useSeoMeta({
               :aria-expanded="showAll"
               :icon="showAll ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
               color="neutral"
-              variant="outline"
+              variant="subtle"
               class="h-10"
               @click="showAll = !showAll"
             />

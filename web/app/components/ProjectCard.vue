@@ -184,11 +184,6 @@ const maxTech = 3
           class="flex items-center gap-2 border-t border-default pt-3 text-sm font-medium text-primary"
         >
           <span>{{ t('projects.explore') }}</span>
-          <UIcon
-            name="i-lucide-arrow-right"
-            class="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
-            aria-hidden="true"
-          />
         </div>
       </div>
     </UCard>

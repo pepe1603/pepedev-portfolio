@@ -378,17 +378,7 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
                 v-if="certificate.featured"
                 class="absolute left-3 top-3"
               >
-                <UBadge
-                  color="primary"
-                  variant="solid"
-                  size="sm"
-                >
-                  <UIcon
-                    name="i-lucide-star"
-                    class="mr-1 size-3"
-                  />
-                  Destacado
-                </UBadge>
+                <FeaturedBadge />
               </div>
             </div>
 
@@ -499,12 +489,7 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
           </template>
 
           <template #featured-cell="{ row }">
-            <UIcon
-              v-if="row.original.featured"
-              name="i-lucide-star"
-              class="text-warning size-4"
-              aria-label="Destacado"
-            />
+            <FeaturedBadge v-if="row.original.featured" />
             <span
               v-else
               class="text-dimmed text-xs"
