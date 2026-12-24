@@ -18,7 +18,7 @@ const items = computed(() => (props.projects ?? []).slice(0, 3))
     id="proyectos"
     :headline="t('projects.homeHeadline')"
     :description="t('projects.homeDescription')"
-    class="scroll-mt-24"
+    class="scroll-mt-24 overflow-x-clip"
   >
     <template #title>
       <NuxtLink

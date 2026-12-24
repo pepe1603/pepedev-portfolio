@@ -17,6 +17,8 @@ const pageUrl = computed(() => `${config.public.siteUrl.replace(/\/$/, '')}${rou
 useSeoMeta({
   title: () => t('seo.title'),
   description: () => t('seo.description'),
+  ogTitle: () => t('seo.title'),
+  ogDescription: () => t('seo.description'),
   ogSiteName: 'pepedev',
   ogType: 'website',
   ogUrl: () => pageUrl.value

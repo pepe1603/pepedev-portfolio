@@ -102,7 +102,9 @@ function closeCertificate() {
 
 useSeoMeta({
   title: () => t('certificates.seoTitle'),
-  description: () => t('certificates.seoDescription')
+  description: () => t('certificates.seoDescription'),
+  ogTitle: () => t('certificates.seoTitle'),
+  ogDescription: () => t('certificates.seoDescription')
 })
 </script>
 
