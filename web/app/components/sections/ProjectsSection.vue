@@ -32,7 +32,7 @@ const items = computed(() => (props.projects ?? []).slice(0, 3))
 
     <div
       v-else-if="pending && !items.length"
-      class="grid grid-cols-1 gap-6 sm:grid-cols-3"
+      class="flex flex-col gap-5"
       aria-busy="true"
     >
       <USkeleton
@@ -55,7 +55,7 @@ const items = computed(() => (props.projects ?? []).slice(0, 3))
       v-else
       class="flex flex-col gap-8"
     >
-      <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+      <div class="flex flex-col gap-5">
         <div
           v-for="project in items"
           :key="project.slug"
@@ -81,23 +81,3 @@ const items = computed(() => (props.projects ?? []).slice(0, 3))
     </div>
   </UPageSection>
 </template>
-
-<style scoped>
-/* Parallax suave solo con CSS (scroll-driven animations): las columnas
-   laterales se desplazan un poco más que la central. Sin soporte o con
-   prefers-reduced-motion no se aplica nada. */
-@supports (animation-timeline: view()) {
-  @media (min-width: 640px) and (prefers-reduced-motion: no-preference) {
-    [data-parallax] {
-      animation: parallax-shift linear both;
-      animation-timeline: view();
-    }
-    [data-parallax]:nth-child(odd) { --shift: 28px; }
-    [data-parallax]:nth-child(even) { --shift: 8px; }
-    @keyframes parallax-shift {
-      from { transform: translateY(var(--shift)); }
-      to { transform: translateY(calc(var(--shift) * -1)); }
-    }
-  }
-}
-</style>

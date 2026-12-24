@@ -105,13 +105,6 @@ const contactLinks = computed(() => {
           to: p.linkedinUrl,
           icon: 'i-simple-icons-linkedin'
         }
-      : null,
-    p.websiteUrl
-      ? {
-          label: t('contact.website'),
-          to: p.websiteUrl,
-          icon: 'i-lucide-globe'
-        }
       : null
   ].filter(link => link !== null)
 })

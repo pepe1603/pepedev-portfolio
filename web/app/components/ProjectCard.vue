@@ -23,11 +23,68 @@ const maxTech = 3
     :aria-label="t('projects.viewProject', { title: project.title })"
   >
     <UCard
+      v-if="compact"
+      :ui="{ root: CARD_INTERACTIVA, body: 'p-3 sm:p-4' }"
+    >
+      <div class="flex items-center gap-4 sm:gap-6">
+        <NuxtImg
+          v-if="project.thumbnailUrl"
+          :src="project.thumbnailUrl"
+          :alt="project.title"
+          width="480"
+          height="270"
+          loading="lazy"
+          class="aspect-video w-32 shrink-0 rounded-xl bg-elevated object-cover sm:w-56 lg:w-72"
+        />
+        <div
+          v-else
+          class="flex aspect-video w-32 shrink-0 items-center justify-center rounded-xl bg-elevated text-muted sm:w-56 lg:w-72"
+          aria-hidden="true"
+        >
+          <UIcon
+            name="i-lucide-panels-top-left"
+            class="size-10"
+          />
+        </div>
+
+        <div class="flex min-w-0 flex-1 flex-col gap-3">
+          <h3 class="text-base font-semibold tracking-tight text-highlighted transition-colors group-hover:text-primary sm:text-xl">
+            {{ project.title }}
+          </h3>
+
+          <ul
+            v-if="project.stack.length"
+            class="flex flex-wrap items-center gap-2"
+            :aria-label="t('projects.techUsed')"
+          >
+            <li
+              v-for="tech in project.stack.slice(0, 5)"
+              :key="tech"
+              :title="tech"
+              class="flex size-8 items-center justify-center rounded-md border border-default bg-elevated text-muted transition-colors group-hover:border-primary/40 group-hover:text-primary"
+            >
+              <UIcon
+                :name="getTechIcon(tech)"
+                class="size-4"
+              />
+              <span class="sr-only">{{ tech }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <UIcon
+          name="i-lucide-rocket"
+          class="hidden size-5 shrink-0 text-muted transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:text-primary sm:block motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </div>
+    </UCard>
+
+    <UCard
+      v-else
       :ui="{
         root: CARD_INTERACTIVA,
-        body: compact
-          ? 'flex h-full flex-col gap-3 p-3 sm:p-4'
-          : 'flex h-full flex-col gap-4 p-4 sm:p-5 lg:p-6'
+        body: 'flex h-full flex-col gap-4 p-4 sm:p-5 lg:p-6'
       }"
     >
       <!-- Miniatura -->

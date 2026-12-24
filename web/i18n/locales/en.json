@@ -20,7 +20,6 @@
   },
   "hero": {
     "role": "Junior Backend Developer",
-    "viewProjects": "View projects",
     "badge": "Open to new opportunities",
     "description": "I build REST APIs with Java, Spring Boot and PostgreSQL, and deploy them with Docker on my own VPS."
   },
@@ -93,7 +92,6 @@
     "messagePh": "Tell me the details of your proposal...",
     "send": "Send message",
     "privacy": "Your data will only be used to reply to your message.",
-    "website": "Website",
     "copied": "Email copied",
     "copyFail": "Couldn't copy the email",
     "copyEmail": "Copy email",

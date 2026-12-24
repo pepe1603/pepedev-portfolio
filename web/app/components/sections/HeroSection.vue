@@ -17,45 +17,20 @@ const props = defineProps<{
   cvUrl?: string
 }>()
 
-// CTA principal: ancla a la sección de proyectos de esta misma página.
-// Secundario: CV (misma lógica que Sobre mí, el padre pasa useCvLink).
-// Iconos sociales: solo si el perfil tiene la URL.
+// Único CTA: el CV (misma lógica que Sobre mí, el padre pasa useCvLink).
+// Proyectos, GitHub y LinkedIn ya tienen su sitio en la navegación y en las secciones.
 const { t } = useI18n()
-const localePath = useLocalePath()
 
-const links = computed(() => [
-  {
-    label: t('hero.viewProjects'),
-    to: localePath('/#proyectos'),
-    size: 'lg' as const,
-    icon: 'i-lucide-folder-kanban'
-  },
-  ...(props.cvUrl
-    ? [{
-        label: t('profile.downloadCv'),
-        href: props.cvUrl,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        size: 'lg' as const,
-        color: 'neutral' as const,
-        variant: 'outline' as const,
-        icon: 'i-lucide-file-down'
-      }]
-    : []),
-  ...[
-    { url: props.profile.githubUrl, icon: 'i-simple-icons-github', label: 'GitHub' },
-    { url: props.profile.linkedinUrl, icon: 'i-simple-icons-linkedin', label: 'LinkedIn' }
-  ].filter(s => s.url).map(s => ({
-    'to': s.url!,
-    'target': '_blank',
-    'rel': 'noopener noreferrer',
-    'icon': s.icon,
-    'aria-label': s.label,
-    'size': 'lg' as const,
-    'color': 'neutral' as const,
-    'variant': 'ghost' as const
-  }))
-])
+const links = computed(() => props.cvUrl
+  ? [{
+      label: t('profile.downloadCv'),
+      href: props.cvUrl,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      size: 'lg' as const,
+      icon: 'i-lucide-file-down'
+    }]
+  : [])
 </script>
 
 <template>
