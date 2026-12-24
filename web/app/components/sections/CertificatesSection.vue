@@ -22,7 +22,7 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
     :headline="t('certificates.homeHeadline')"
     :title="t('certificates.title')"
     :description="t('certificates.homeDescription')"
-    class="scroll-mt-24"
+    class="scroll-mt-24 overflow-x-clip"
   >
     <UAlert
       v-if="error"
