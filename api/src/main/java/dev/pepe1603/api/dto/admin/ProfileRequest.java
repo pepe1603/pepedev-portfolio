@@ -16,6 +16,8 @@ public record ProfileRequest(
         @NotBlank(message = "El nombre completo es obligatorio")
         @Size(max = 120, message = "El nombre completo no puede superar 120 caracteres")
         String fullName,
+        @Size(max = 60, message = "El nombre visible no puede superar 60 caracteres")
+        String displayName,
         @LocalizedNonBlank
         Map<String, String> headline,
         @LocalizedNonBlank

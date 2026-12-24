@@ -1,6 +1,7 @@
 package dev.pepe1603.api.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -45,6 +46,7 @@ class AdminProfileServiceTest {
 
         ProfileRequest request = new ProfileRequest(
                 "Pepe Dev",
+                null,
                 Map.of("es", "Desarrollador"),
                 Map.of("es", "Bio"),
                 null, null, null, null, null, null, null,
@@ -68,7 +70,7 @@ class AdminProfileServiceTest {
         given(profileRepository.findById((short) 1)).willReturn(Optional.of(profile));
 
         ProfileRequest stale = new ProfileRequest(
-                "Pepe Dev", Map.of("es", "x"), Map.of("es", "x"),
+                "Pepe Dev", null, Map.of("es", "x"), Map.of("es", "x"),
                 null, null, null, null, null, "/files/viejo.pdf", null, null,
                 List.of(), List.of(), 1L);
 
@@ -77,5 +79,30 @@ class AdminProfileServiceTest {
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         assertEquals("/files/nuevo.pdf", profile.getCvUrlEs());
         verifyNoInteractions(orphanFileCleaner, cacheService, auditService);
+    }
+
+    private Profile updateConNombreVisible(String displayName) {
+        Profile profile = new Profile();
+        profile.setVersion(0L);
+        profile.setDisplayName("Anterior");
+        given(profileRepository.findById((short) 1)).willReturn(Optional.of(profile));
+        given(profileRepository.saveAndFlush(any(Profile.class))).willAnswer(inv -> inv.getArgument(0));
+
+        service.update(new ProfileRequest(
+                "José Colombio González", displayName, Map.of("es", "x"), Map.of("es", "x"),
+                null, null, null, null, null, null, null, null,
+                List.of(), List.of(), 0L));
+        return profile;
+    }
+
+    @Test
+    void updateRecortaElNombreVisible() {
+        assertEquals("José González", updateConNombreVisible("  José González  ").getDisplayName());
+    }
+
+    @Test
+    void updateGuardaNullSiElNombreVisibleLlegaVacio() {
+        assertNull(updateConNombreVisible("   ").getDisplayName());
+        assertNull(updateConNombreVisible(null).getDisplayName());
     }
 }

@@ -18,9 +18,18 @@ class ProfileRequestValidationTest {
 
     private List<String> invalidPaths(List<Skill> skills, List<Experience> experiences) {
         Map<String, String> text = Map.of("es", "x");
-        ProfileRequest request = new ProfileRequest("Pepe", text, text, null, null, null, null, null,
+        ProfileRequest request = new ProfileRequest("Pepe", null, text, text, null, null, null, null, null,
                 null, null, null, skills, experiences, 0L);
         return validator.validate(request).stream().map(v -> v.getPropertyPath().toString()).toList();
+    }
+
+    @Test
+    void rechazaUnNombreVisibleDeMasDe60Caracteres() {
+        Map<String, String> text = Map.of("es", "x");
+        ProfileRequest request = new ProfileRequest("Pepe", "x".repeat(61), text, text, null, null, null, null,
+                null, null, null, null, List.of(), List.of(), 0L);
+        assertThat(validator.validate(request).stream().map(v -> v.getPropertyPath().toString()).toList())
+                .containsExactly("displayName");
     }
 
     @Test
