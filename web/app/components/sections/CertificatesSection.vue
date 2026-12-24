@@ -70,7 +70,7 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
             :aria-label="t('certificates.viewCredential', { title: c.title })"
             class="group flex h-full flex-col gap-2 rounded-2xl border border-default bg-default p-3 transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:transform-none"
           >
-            <div class="flex aspect-4/3 items-center justify-center overflow-hidden rounded-xl bg-elevated">
+            <div class="relative flex aspect-4/3 items-center justify-center overflow-hidden rounded-xl bg-elevated">
               <NuxtImg
                 v-if="c.imageUrl"
                 :src="c.imageUrl"
@@ -85,6 +85,10 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
                 name="i-lucide-award"
                 class="size-8 text-muted"
                 aria-hidden="true"
+              />
+              <FeaturedBadge
+                v-if="c.featured"
+                class="absolute left-1.5 top-1.5"
               />
             </div>
             <h3 class="line-clamp-2 text-xs font-semibold leading-snug text-highlighted transition-colors group-hover:text-primary sm:text-sm">

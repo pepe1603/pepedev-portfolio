@@ -116,18 +116,7 @@ useSeoMeta({
           class="flex flex-col gap-5"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <UBadge
-              v-if="project.featured"
-              color="primary"
-              variant="soft"
-              size="md"
-            >
-              <UIcon
-                name="i-lucide-star"
-                class="mr-1 size-3.5"
-              />
-              {{ t('projects.featured') }}
-            </UBadge>
+            <FeaturedBadge v-if="project.featured" />
 
             <span
               v-if="period"

@@ -48,6 +48,10 @@ const maxTech = 3
         </div>
 
         <div class="flex min-w-0 flex-1 flex-col gap-2 sm:gap-3">
+          <FeaturedBadge
+            v-if="project.featured"
+            class="self-start"
+          />
           <h3 class="line-clamp-2 text-sm font-semibold tracking-tight text-highlighted transition-colors group-hover:text-primary sm:text-base lg:text-lg">
             {{ project.title }}
           </h3>
@@ -114,17 +118,7 @@ const maxTech = 3
           v-if="project.featured"
           class="absolute left-3 top-3"
         >
-          <UBadge
-            color="primary"
-            variant="solid"
-            size="sm"
-          >
-            <UIcon
-              name="i-lucide-star"
-              class="mr-1 size-3 sm:size-4"
-            />
-            {{ t('projects.featured') }}
-          </UBadge>
+          <FeaturedBadge />
         </div>
       </div>
 
