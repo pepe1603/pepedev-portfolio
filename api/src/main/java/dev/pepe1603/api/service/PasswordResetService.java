@@ -5,6 +5,8 @@ import dev.pepe1603.api.repository.UserRepository;
 import dev.pepe1603.api.security.PasswordResetTokenStore;
 import dev.pepe1603.api.security.SecurityMailProperties;
 import dev.pepe1603.api.util.LocalizedText;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -64,7 +66,8 @@ public class PasswordResetService {
     private void sendResetEmail(String email, String token, Locale locale) {
         Locale lang = LocalizedText.toLocale(locale);
         String subject = messageSource.getMessage("mail.reset.subject", null, lang);
-        String resetUrl = frontResetUrl + (frontResetUrl.contains("?") ? "&" : "?") + "token=" + token;
+        String resetUrl = frontResetUrl + (frontResetUrl.contains("?") ? "&" : "?") + "token=" + token
+                + "&email=" + URLEncoder.encode(email, StandardCharsets.UTF_8);
         Map<String, Object> variables = new LinkedHashMap<>();
         variables.put("resetUrl", resetUrl);
         mailService.sendAsync(email, subject, "Restablece tu contraseña\n\nAbre este enlace: " + resetUrl,

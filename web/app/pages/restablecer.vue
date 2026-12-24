@@ -14,7 +14,8 @@ import * as z from 'zod'
 import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import type { ApiError } from '~/composables/useApi'
 
-definePageMeta({ layout: 'auth' })
+// /reset-password es la ruta que llevaban los enlaces del correo (APP_FRONT_RESET_URL mal configurada).
+definePageMeta({ layout: 'auth', alias: ['/reset-password'] })
 const { t } = useI18n()
 const localePath = useLocalePath()
 useSeoMeta({ title: t('auth.reset.seoTitle'), robots: 'noindex' })
