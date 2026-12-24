@@ -293,3 +293,27 @@ html {
    2. Si el nombre es propio, que sea especifico (`lightbox-fade`, no `fade`)
       y sus clases esten en main.css con un comentario que diga quien las usa.
    ========================================================================== */
+
+/* Anclas (#perfil, #experiencia, #proyectos, #contacto): el header es sticky y taparía el título. */
+section[id] {
+  scroll-margin-top: calc(var(--ui-header-height, 4rem) + 1rem);
+}
+
+/* Parallax de las tarjetas de proyecto en la home (scroll-driven, solo transform/opacity).
+   Entran deslizándose desde lados alternos y derivan en vertical mientras se hace scroll.
+   Sin soporte o con prefers-reduced-motion no se aplica nada. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-parallax] {
+      animation: parallax-card linear both;
+      animation-timeline: view();
+    }
+    [data-parallax]:nth-child(odd) { --px: -48px; --py: 24px; }
+    [data-parallax]:nth-child(even) { --px: 48px; --py: 12px; }
+    @keyframes parallax-card {
+      0% { opacity: 0; transform: translate(var(--px), var(--py)); }
+      35%, 65% { opacity: 1; transform: translate(0, 0); }
+      100% { opacity: 1; transform: translate(0, calc(var(--py) * -1)); }
+    }
+  }
+}

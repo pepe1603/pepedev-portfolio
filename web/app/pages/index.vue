@@ -80,6 +80,19 @@ useHead({
 
 const cvLink = useCvLink(profile)
 
+const { data: certificates, pending: certificatesPending, error: certificatesError } = await useAsyncData(
+  'home-certificates',
+  () => api.getPublic<CertificatePublicDTO[]>('/public/certificates'),
+  { watch: [lang] }
+)
+
+// Proyectos con su propia petición: si falla, la home sigue mostrando el resto.
+const { data: projects, pending: projectsPending, error: projectsError } = await useAsyncData(
+  'home-projects',
+  () => api.getPublic<ProjectSummaryDTO[]>('/public/projects'),
+  { watch: [lang] }
+)
+
 const contactLinks = computed(() => {
   const p = profile.value
   if (!p) return []
@@ -98,13 +111,6 @@ const contactLinks = computed(() => {
           to: p.linkedinUrl,
           icon: 'i-simple-icons-linkedin'
         }
-      : null,
-    p.websiteUrl
-      ? {
-          label: t('contact.website'),
-          to: p.websiteUrl,
-          icon: 'i-lucide-globe'
-        }
       : null
   ].filter(link => link !== null)
 })
@@ -119,7 +125,7 @@ const contactLinks = computed(() => {
       icon="i-lucide-cloud-off"
       :title="t('profile.loadError')"
       :description="t('common.apiDown')"
-      class="my-8"
+      class="mb-8 mt-20"
     />
 
     <template v-else-if="profile">
@@ -127,7 +133,10 @@ const contactLinks = computed(() => {
         animation="blur"
         class="flex items-center justify-center min-h-screen"
       >
-        <HeroSection :profile="profile" />
+        <HeroSection
+          :profile="profile"
+          :cv-url="cvLink ?? undefined"
+        />
       </RevealOnScroll>
 
       <div class="flex flex-col gap-20 sm:gap-24 lg:gap-28">
@@ -136,7 +145,23 @@ const contactLinks = computed(() => {
         </RevealOnScroll>
 
         <RevealOnScroll animation="blur">
+          <ProjectsSection
+            :projects="projects"
+            :pending="projectsPending"
+            :error="!!projectsError"
+          />
+        </RevealOnScroll>
+
+        <RevealOnScroll animation="blur">
           <SkillsSection :skills="profile.skills" />
+        </RevealOnScroll>
+
+        <RevealOnScroll animation="blur">
+          <CertificatesSection
+            :certificates="certificates"
+            :pending="certificatesPending"
+            :error="!!certificatesError"
+          />
         </RevealOnScroll>
 
         <RevealOnScroll animation="blur">
