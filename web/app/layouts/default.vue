@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Layout por defecto: el shell (botones flotantes, contenido, pie) vive aquí y no en
+// Layout por defecto: el shell (botones flotantes y contenido) vive aquí y no en
 // app.vue, para poder salirse del contenedor con definePageMeta({ layout: false }).
 //
-// Solo el contenido va dentro de un UContainer: UFooter ya renderiza el suyo por dentro. El ancho sale de --ui-container (main.css).
+// Solo el contenido va dentro de un UContainer. El ancho sale de --ui-container (main.css).
 //
 // Contacto no es ruta: es un ancla de la landing (#contacto).
 // El selector de idioma cambia el locale de i18n; useLang() lo refleja y useApi lo manda como ?lang=.
@@ -59,23 +59,5 @@ useAdminShortcut()
         <slot />
       </UContainer>
     </UMain>
-
-    <USeparator />
-
-    <UFooter>
-      <template #left>
-        <p class="text-muted text-sm">
-          © {{ new Date().getFullYear() }}
-        </p>
-      </template>
-
-      <template #right>
-        <!-- Idioma (escritorio): globo que despliega los idiomas; en móvil va en el menú de la cabecera. -->
-        <LocaleMenu
-          class="hidden lg:inline-flex"
-          side="top"
-        />
-      </template>
-    </UFooter>
   </div>
 </template>
