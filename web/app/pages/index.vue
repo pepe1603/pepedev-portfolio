@@ -125,7 +125,7 @@ const contactLinks = computed(() => {
       icon="i-lucide-cloud-off"
       :title="t('profile.loadError')"
       :description="t('common.apiDown')"
-      class="my-8"
+      class="mb-8 mt-20"
     />
 
     <template v-else-if="profile">

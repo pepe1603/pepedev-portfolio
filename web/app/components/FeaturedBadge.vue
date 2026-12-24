@@ -3,17 +3,22 @@
 // translúcido + texto claro se lee sobre imágenes claras y oscuras y en ambos temas.
 // El brillo recorre la píldora al pasar el ratón por ella o por una tarjeta `group` que la
 // contenga; solo usa transform/opacity y se oculta con prefers-reduced-motion.
+// No admite clases de posición: para superponerlo, envuélvelo en un contenedor `absolute`.
+withDefaults(defineProps<{ size?: 'sm' | 'md' }>(), { size: 'sm' })
+
 const { t } = useI18n()
 </script>
 
 <template>
   <span
-    class="group/badge pointer-events-none relative inline-flex items-center gap-1 overflow-hidden rounded-full border border-primary/70 bg-neutral-900/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md"
+    class="group/badge pointer-events-none relative inline-flex items-center overflow-hidden rounded-full border border-primary/70 bg-neutral-900/55 font-medium text-white backdrop-blur-md"
+    :class="size === 'md' ? 'gap-1.5 px-3.5 py-1.5 text-sm' : 'gap-1 px-2.5 py-1 text-xs'"
   >
     <!-- SVG propio: UIcon pinta máscaras CSS y no admite relleno. Trazado de lucide "star". -->
     <svg
       viewBox="0 0 24 24"
-      class="size-3.5 fill-primary stroke-primary"
+      class="fill-primary stroke-primary"
+      :class="size === 'md' ? 'size-4' : 'size-3.5'"
       stroke-width="2"
       stroke-linejoin="round"
       aria-hidden="true"

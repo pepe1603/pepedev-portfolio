@@ -387,11 +387,6 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
                 <span class="min-w-0 text-lg font-semibold tracking-tight text-highlighted transition-colors group-hover:text-primary">
                   {{ localizedText(certificate.title) || '(sin título)' }}
                 </span>
-                <UIcon
-                  name="i-lucide-pencil"
-                  class="mt-1 size-4 shrink-0 text-muted transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
-                  aria-hidden="true"
-                />
               </div>
               <p class="text-sm font-medium text-muted">
                 {{ certificate.issuer }}
@@ -417,32 +412,33 @@ function rowActions(certificate: AdminCertificate): DropdownMenuItem[][] {
               </div>
             </div>
 
-            <div class="flex items-center gap-2 border-t border-default pt-3 text-sm font-medium text-primary">
-              <span>Editar</span>
-              <UIcon
-                name="i-lucide-arrow-right"
-                class="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-            </div>
-
             <template #footer>
               <div
-                class="flex w-full justify-end"
+                class="flex w-full items-center justify-between"
                 @click.stop
                 @keydown.stop
               >
+                <UTooltip text="Haz clic en la tarjeta para abrir el certificado">
+                  <UButton
+                    icon="i-lucide-circle-help"
+                    color="neutral"
+                    variant="ghost"
+                    square
+                    aria-label="Haz clic en la tarjeta para abrir el certificado"
+                  />
+                </UTooltip>
+
                 <UDropdownMenu
                   :items="rowActions(certificate)"
                   :content="{ align: 'end' }"
                 >
                   <UButton
-                    label="Acciones"
                     icon="i-lucide-ellipsis"
                     color="neutral"
                     variant="soft"
-                    size="sm"
-                    block
+                    size="xl"
+                    square
+                    :ui="{ leadingIcon: 'size-6' }"
                     aria-label="Acciones del certificado"
                   />
                 </UDropdownMenu>

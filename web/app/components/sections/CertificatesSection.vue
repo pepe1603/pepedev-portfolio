@@ -78,7 +78,7 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
                 width="320"
                 height="240"
                 loading="lazy"
-                class="size-full object-cover"
+                class="size-full object-contain"
               />
               <UIcon
                 v-else
@@ -86,10 +86,12 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
                 class="size-8 text-muted"
                 aria-hidden="true"
               />
-              <FeaturedBadge
+              <div
                 v-if="c.featured"
-                class="absolute left-1.5 top-1.5"
-              />
+                class="absolute left-2 top-2"
+              >
+                <FeaturedBadge size="md" />
+              </div>
             </div>
             <h3 class="line-clamp-2 text-xs font-semibold leading-snug text-highlighted transition-colors group-hover:text-primary sm:text-sm">
               {{ c.title }}
