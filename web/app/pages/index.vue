@@ -127,7 +127,10 @@ const contactLinks = computed(() => {
         animation="blur"
         class="flex items-center justify-center min-h-screen"
       >
-        <HeroSection :profile="profile" />
+        <HeroSection
+          :profile="profile"
+          :cv-url="cvLink ?? undefined"
+        />
       </RevealOnScroll>
 
       <div class="flex flex-col gap-20 sm:gap-24 lg:gap-28">

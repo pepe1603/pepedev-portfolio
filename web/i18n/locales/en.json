@@ -4,6 +4,8 @@
     "description": "Projects, certificates and contact."
   },
   "nav": {
+    "about": "About",
+    "experience": "Experience",
     "projects": "Projects",
     "certificates": "Certificates",
     "contact": "Contact",
@@ -17,9 +19,10 @@
     "apiDown": "The API is not responding. Please try again in a few seconds."
   },
   "hero": {
+    "role": "Junior Backend Developer",
     "viewProjects": "View projects",
-    "badge": "Development portfolio",
-    "description": "Explore my projects and the technologies I use to build software solutions."
+    "badge": "Open to new opportunities",
+    "description": "I build REST APIs with Java, Spring Boot and PostgreSQL, and deploy them with Docker on my own VPS."
   },
   "skills": {
     "headline": "TECHNOLOGIES AND TOOLS",

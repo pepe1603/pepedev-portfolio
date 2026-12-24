@@ -293,3 +293,8 @@ html {
    2. Si el nombre es propio, que sea especifico (`lightbox-fade`, no `fade`)
       y sus clases esten en main.css con un comentario que diga quien las usa.
    ========================================================================== */
+
+/* Anclas (#perfil, #experiencia, #proyectos, #contacto): el header es sticky y taparía el título. */
+section[id] {
+  scroll-margin-top: calc(var(--ui-header-height, 4rem) + 1rem);
+}

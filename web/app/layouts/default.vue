@@ -17,6 +17,8 @@ const localePath = useLocalePath()
 const isMenuOpen = ref(false)
 
 const navLinks = computed(() => [
+  { label: t('nav.about'), to: localePath('/#perfil') },
+  { label: t('nav.experience'), to: localePath('/#experiencia') },
   { label: t('nav.projects'), to: localePath('/proyectos') },
   { label: t('nav.certificates'), to: localePath('/certificados') },
   { label: t('nav.contact'), to: localePath('/#contacto') }
