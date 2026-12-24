@@ -61,7 +61,7 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
         <li
           v-for="c in items"
           :key="`${c.issuer}-${c.title}`"
-          data-tile
+          data-parallax
           class="w-[calc(50%-0.375rem)] sm:w-52 lg:w-60 xl:w-64"
         >
           <NuxtLink

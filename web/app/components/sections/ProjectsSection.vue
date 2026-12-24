@@ -17,10 +17,18 @@ const items = computed(() => (props.projects ?? []).slice(0, 3))
   <UPageSection
     id="proyectos"
     :headline="t('projects.homeHeadline')"
-    :title="t('projects.title')"
     :description="t('projects.homeDescription')"
     class="scroll-mt-24"
   >
+    <template #title>
+      <NuxtLink
+        :to="localePath('/proyectos')"
+        class="rounded-md transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+      >
+        {{ t('projects.title') }}
+      </NuxtLink>
+    </template>
+
     <UAlert
       v-if="error"
       color="error"
