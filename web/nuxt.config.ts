@@ -135,7 +135,7 @@ export default defineNuxtConfig({
       'admin/tecnologias/iconos/index': false,
       'admin/tecnologias/index': false
     },
-    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'no prefix', alwaysRedirect: true }
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'root', alwaysRedirect: true }
   },
 
   // ipx es el proveedor por defecto y optimiza en local, sin servicios
