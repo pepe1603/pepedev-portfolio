@@ -34,6 +34,9 @@ public class Profile {
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
+    @Column(name = "display_name", length = 60)
+    private String displayName;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, String> headline;

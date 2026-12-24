@@ -67,6 +67,9 @@ public class AdminProfileService {
 
     private void applyRequest(Profile profile, ProfileRequest request) {
         profile.setFullName(request.fullName());
+        // Opcional: sin espacios sobrantes y, si queda vacío, null (el front usa entonces fullName).
+        String displayName = request.displayName() == null ? "" : request.displayName().strip();
+        profile.setDisplayName(displayName.isEmpty() ? null : displayName);
         profile.setHeadline(request.headline());
         profile.setBio(request.bio());
         profile.setLocation(request.location());
