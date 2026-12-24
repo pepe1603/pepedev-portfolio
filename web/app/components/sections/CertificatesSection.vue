@@ -11,7 +11,7 @@ const { t } = useI18n()
 const lang = useLang()
 const localePath = useLocalePath()
 
-const items = computed(() => (props.certificates ?? []).slice(0, 6))
+const items = computed(() => (props.certificates ?? []).slice(0, 3))
 
 const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, { year: 'numeric' }).format(new Date(`${iso}T00:00:00`)) : ''
 </script>
@@ -39,7 +39,7 @@ const year = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang.value, {
       aria-busy="true"
     >
       <USkeleton
-        v-for="n in 6"
+        v-for="n in 3"
         :key="n"
         class="h-40 rounded-2xl"
       />
