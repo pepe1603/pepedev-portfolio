@@ -17,14 +17,6 @@ const props = defineProps<{
   cvUrl?: string
 }>()
 
-// El Hero usa nombre de pila + apellido ("José Colombio González" -> "José González"); el nombre
-// completo sale en Sobre mí. shortcut: primera y última palabra, falla con dos apellidos
-// ("José González Pérez" daría "José Pérez"); si hace falta, añadir un campo de nombre corto a la API.
-const heroName = computed(() => {
-  const words = (props.profile.fullName || 'José Colombio González').trim().split(/\s+/)
-  return words.length > 2 ? `${words[0]} ${words.at(-1)}` : words.join(' ')
-})
-
 // Único CTA: el CV (misma lógica que Sobre mí, el padre pasa useCvLink).
 // Proyectos, GitHub y LinkedIn ya tienen su sitio en la navegación y en las secciones.
 const { t } = useI18n()
@@ -79,7 +71,7 @@ const links = computed(() => props.cvUrl
         as="span"
         size="xl"
       >
-        {{ heroName }}
+        {{ profile.displayName || profile.fullName || 'José González' }}
       </GradientTitle>
       <span class="mt-3 block text-2xl font-semibold text-highlighted sm:text-3xl">
         {{ t('hero.role') }}

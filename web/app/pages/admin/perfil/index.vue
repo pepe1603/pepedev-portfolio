@@ -57,6 +57,7 @@ function pickLocalized(text: LocalizedText | null | undefined): { es: string, en
 
 const state = reactive({
   fullName: '',
+  displayName: '',
   headline: { es: '', en: '' },
   bio: { es: '', en: '' },
   location: '',
@@ -72,6 +73,7 @@ const state = reactive({
 // al recargar. Evita duplicar la asignación campo a campo.
 function fillFrom(current: AdminProfile) {
   state.fullName = current.fullName
+  state.displayName = current.displayName ?? ''
   state.headline = pickLocalized(current.headline)
   state.bio = pickLocalized(current.bio)
   state.location = current.location ?? ''
@@ -105,6 +107,11 @@ const { hayCambios, claseCambio, textoCambios, listaCambios }
         etiqueta: 'nombre completo',
         actual: () => state.fullName.trim(),
         guardado: () => (profile.value?.fullName ?? '').trim()
+      },
+      'displayName': {
+        etiqueta: 'nombre visible',
+        actual: () => state.displayName.trim(),
+        guardado: () => (profile.value?.displayName ?? '').trim()
       },
       'headline': {
         etiqueta: 'titular',
@@ -194,6 +201,7 @@ const schema = z
       .string('El nombre completo es obligatorio')
       .min(1, 'El nombre completo es obligatorio')
       .max(120, 'El nombre completo no puede superar 120 caracteres'),
+    displayName: z.string().max(60, 'El nombre visible no puede superar 60 caracteres'),
     headline: z.object({ es: z.string(), en: z.string() }),
     bio: z.object({ es: z.string(), en: z.string() }),
     location: z.string().max(120, 'La ubicación no puede superar 120 caracteres'),
@@ -252,6 +260,7 @@ function toBody(current: AdminProfile): ProfileRequest {
   return {
     version: current.version,
     fullName: state.fullName.trim(),
+    displayName: orNull(state.displayName),
     headline: toLocalized(state.headline) ?? {},
     bio: toLocalized(state.bio) ?? {},
     location: orNull(state.location),
@@ -662,7 +671,7 @@ function cvName(url: string | null): string | null {
         <!-- ------------------------------------------------------------ -->
         <!-- IDENTIDAD -->
         <!-- ------------------------------------------------------------ -->
-        <UCard :class="claseCambio('fullName', 'headline', 'bio', 'location')">
+        <UCard :class="claseCambio('fullName', 'displayName', 'headline', 'bio', 'location')">
           <template #header>
             <h3 class="font-semibold text-highlighted">
               Identidad
@@ -679,6 +688,19 @@ function cvName(url: string | null): string | null {
                 v-model="state.fullName"
                 class="w-full"
                 placeholder="Pepe Dev"
+              />
+            </UFormField>
+
+            <UFormField
+              label="Nombre visible"
+              name="displayName"
+              description="Se muestra en el Hero (p. ej. «José González»). Si lo dejas vacío se usa el nombre completo, que sigue saliendo en Sobre mí."
+            >
+              <UInput
+                v-model="state.displayName"
+                class="w-full"
+                placeholder="Pepe Dev"
+                maxlength="60"
               />
             </UFormField>
 
