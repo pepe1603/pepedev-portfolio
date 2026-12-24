@@ -9,30 +9,32 @@ const { data: projects, error } = await useAsyncData(
   { watch: [lang] }
 )
 
+const VISIBLE = 8
 const selectedStack = ref<string | null>(null)
+const showAll = ref(false)
 
-const stackOptions = computed(() => {
-  const set = new Set<string>()
+const groups = computed(() => buildTechGroups((projects.value ?? []).map(p => p.stack)))
 
-  for (const project of projects.value ?? []) {
-    for (const tech of project.stack) {
-      set.add(tech)
-    }
-  }
-
-  return [...set].sort((a, b) => a.localeCompare(b))
+// El filtro activo siempre se ve, aunque quede entre los ocultos tras "Más".
+const visibleGroups = computed(() => {
+  if (showAll.value) return groups.value
+  const top = groups.value.slice(0, VISIBLE)
+  const active = groups.value.find(g => g.key === selectedStack.value)
+  return active && !top.includes(active) ? [...top.slice(0, VISIBLE - 1), active] : top
 })
+const hiddenCount = computed(() => groups.value.length - visibleGroups.value.length)
+const selectedLabel = computed(() => groups.value.find(g => g.key === selectedStack.value)?.label ?? '')
 
 const filteredProjects = computed(() => {
   if (!selectedStack.value) return projects.value ?? []
 
   return (projects.value ?? []).filter(
-    project => project.stack.includes(selectedStack.value!)
+    project => projectHasTech(project.stack, selectedStack.value!)
   )
 })
 
-function toggleStack(tech: string) {
-  selectedStack.value = selectedStack.value === tech ? null : tech
+function toggleStack(key: string) {
+  selectedStack.value = selectedStack.value === key ? null : key
 }
 
 useSeoMeta({
@@ -62,7 +64,7 @@ useSeoMeta({
       <template v-else>
         <!-- Filtros -->
         <section
-          v-if="stackOptions.length"
+          v-if="groups.length"
           :aria-label="t('projects.filterLabel')"
           class="mb-2 flex flex-col gap-3"
         >
@@ -73,26 +75,55 @@ useSeoMeta({
 
             <UButton
               :label="t('common.all')"
-              size="sm"
+              :aria-pressed="selectedStack === null"
+              class="h-10"
               :color="selectedStack === null ? 'primary' : 'neutral'"
               :variant="selectedStack === null ? 'soft' : 'ghost'"
               @click="selectedStack = null"
             />
 
+            <UTooltip
+              v-for="group in visibleGroups"
+              :key="group.key"
+              :text="group.label"
+            >
+              <UButton
+                :aria-label="group.label"
+                :aria-pressed="selectedStack === group.key"
+                :color="selectedStack === group.key ? 'primary' : 'neutral'"
+                :variant="selectedStack === group.key ? 'soft' : 'ghost'"
+                :class="selectedStack === group.key ? 'ring-2 ring-primary' : ''"
+                class="size-10 justify-center p-0"
+                @click="toggleStack(group.key)"
+              >
+                <UIcon
+                  v-if="group.icon"
+                  :name="group.icon"
+                  class="size-5"
+                />
+                <span
+                  v-else
+                  class="text-xs font-semibold"
+                  aria-hidden="true"
+                >{{ group.short }}</span>
+              </UButton>
+            </UTooltip>
+
             <UButton
-              v-for="tech in stackOptions"
-              :key="tech"
-              :label="tech"
-              size="sm"
-              :color="selectedStack === tech ? 'primary' : 'neutral'"
-              :variant="selectedStack === tech ? 'soft' : 'ghost'"
-              @click="toggleStack(tech)"
+              v-if="groups.length > VISIBLE"
+              :label="showAll ? t('projects.less') : t('projects.more', { n: hiddenCount })"
+              :aria-expanded="showAll"
+              :icon="showAll ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+              color="neutral"
+              variant="outline"
+              class="h-10"
+              @click="showAll = !showAll"
             />
           </div>
 
           <p class="text-xs text-muted">
             {{ t('projects.count', { n: filteredProjects.length }, filteredProjects.length) }}
-            {{ selectedStack ? t('projects.withTech', { tech: selectedStack }) : t('projects.published') }}
+            {{ selectedStack ? t('projects.withTech', { tech: selectedLabel }) : t('projects.published') }}
           </p>
         </section>
 
@@ -104,7 +135,7 @@ useSeoMeta({
           :icon="selectedStack ? 'i-lucide-search-x' : 'i-lucide-folder-open'"
           :title="
             selectedStack
-              ? t('projects.emptyTech', { tech: selectedStack })
+              ? t('projects.emptyTech', { tech: selectedLabel })
               : t('projects.empty')
           "
           :description="

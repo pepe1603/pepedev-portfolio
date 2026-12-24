@@ -104,6 +104,8 @@
     }
   },
   "projects": {
+    "more": "More ({n})",
+    "less": "Less",
     "homeHeadline": "RECENT WORK",
     "homeDescription": "A selection of what I have built.",
     "viewAll": "View all projects",
